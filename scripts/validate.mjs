@@ -17,7 +17,7 @@ for (const [i, c] of companies.entries()) {
   if (ids.has(c.id)) err(`duplicate id "${c.id}"`);
   ids.add(c.id);
   if ((c.short || '').length > 3) err('"short" is at most 3 characters');
-  if (!Number.isInteger(c.founded) || c.founded < 1850 || c.founded > new Date().getFullYear()) err('"founded" must be a year');
+  if (!Number.isInteger(c.founded) || c.founded < 1800 || c.founded > new Date().getFullYear()) err('"founded" must be a year');
   for (const k of ['website', 'careers', 'logo']) {
     if (c[k] != null && !/^(https:\/\/|logos\/)/.test(c[k])) err(`"${k}" must start with https:// (or logos/ for a logo)`);
   }

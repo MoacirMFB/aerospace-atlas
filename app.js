@@ -43,17 +43,23 @@ const passes = (c) => FIELDS.every((g) => !S.f[g.key].length || S.f[g.key].some(
 
 // ---------- logos: the company's own icon, falling back to its initials ----------
 // ponytail: favicon service at view time; drop files in logos/ and set "logo" for crisp ones
-const badLogo = new Set();
+const badLogo = new Set(), goodLogo = new Set();
 const logoSrc = (c) => c.logo || `https://www.google.com/s2/favicons?domain=${encodeURIComponent(c.host)}&sz=128`;
 function tile(c, px) {
   const fs = Math.round(px * (c.short.length > 2 ? 0.3 : 0.38));
-  const img = badLogo.has(c.id) ? '' : `<img src="${esc(logoSrc(c))}" alt="" data-co="${esc(c.id)}" referrerpolicy="no-referrer">`;
+  const img = badLogo.has(c.id) ? '' : `<img src="${esc(logoSrc(c))}" alt="" data-co="${esc(c.id)}"${goodLogo.has(c.id) ? ' class="ok"' : ''} referrerpolicy="no-referrer">`;
   return `<span class="tile" style="width:${px}px;height:${px}px;color:${c.color};font-size:${fs}px">${esc(c.short)}${img}</span>`;
 }
 const dropLogo = (img) => { badLogo.add(img.dataset.co); img.remove(); };
 document.addEventListener('error', (e) => { if (e.target.dataset?.co) dropLogo(e.target); }, true);
 // ponytail: under 32px means no real icon (generic globe); a size check beats a logo database for now
-document.addEventListener('load', (e) => { if (e.target.dataset?.co && e.target.naturalWidth < 32) dropLogo(e.target); }, true);
+// The initials show until the icon has loaded, so a slow icon never leaves a blank tile.
+document.addEventListener('load', (e) => {
+  const img = e.target;
+  if (!img.dataset?.co) return;
+  if (img.naturalWidth < 32) dropLogo(img);
+  else { goodLogo.add(img.dataset.co); img.classList.add('ok'); }
+}, true);
 
 // ---------- map ----------
 const map = new maplibregl.Map({

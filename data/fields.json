@@ -1,10 +1,11 @@
 [
-  {"key": "markets", "label": "Market", "options": ["Launch", "Spacecraft", "Earth observation", "Telecom", "Human spaceflight", "In-space services", "Propulsion & parts", "Defense", "Advisory"]},
-  {"key": "orbits", "label": "Where they fly", "options": ["VLEO", "LEO", "MEO", "GEO", "Cislunar", "Lunar surface", "Deep space"]},
+  {"key": "markets", "label": "Market", "options": ["Launch", "Spacecraft", "Earth observation", "Telecom", "Human spaceflight", "In-space services", "Propulsion & parts", "Ground & software", "Aviation", "Defense", "Advisory"]},
+  {"key": "orbits", "label": "Where they fly", "options": ["Airspace", "Suborbital", "VLEO", "LEO", "MEO", "GEO", "Cislunar", "Lunar surface", "Deep space"]},
   {"key": "missions", "label": "Mission", "options": ["Commercial", "Military", "Science"]},
   {"key": "industry", "label": "Industry", "hint": "builds vs. uses space", "options": ["Upstream", "Downstream"]},
+  {"key": "age", "label": "Years active", "derived": true, "options": ["Under 5", "5 to 10", "10 to 25", "25 to 50", "Over 50"]},
   {"key": "size", "label": "Size", "hint": "staff: <200 · 200–2k · 2k+", "options": ["Small", "Medium", "Large"]},
   {"key": "stage", "label": "Stage", "options": ["Startup", "Established"]},
-  {"key": "roles", "label": "Role", "options": ["Prime contractor", "Supplier", "Operator", "Advisor / FFRDC"]},
-  {"key": "revenue", "label": "Revenue", "hint": "estimates", "options": ["$50M–500M", "$0.5B–5B", "$5B+", "Not public"]}
+  {"key": "roles", "label": "Role", "options": ["Prime contractor", "Supplier", "Operator", "Advisor / research"]},
+  {"key": "revenue", "label": "Revenue", "hint": "estimates", "options": ["Under $50M", "$50M–500M", "$0.5B–5B", "$5B+", "Not public"]}
 ]

@@ -6,6 +6,7 @@ const MAX_Z = 16, CR = 40; // CR: logos closer than this many pixels share one g
 const TINT = ['#1D4ED8', '#B91C1C', '#047857', '#6D28D9', '#B45309', '#0E7490', '#BE185D', '#334155'];
 const SIZE_TXT = { Small: 'Small, under 200 staff', Medium: 'Medium, 200 to 2,000', Large: 'Large, 2,000+ staff' };
 const SIZE_RANK = { Small: 1, Medium: 2, Large: 3 };
+const yearsTxt = (c) => `Founded ${c.founded} · ${c.years} ${c.years === 1 ? 'year' : 'years'}`;
 const IS_MAC = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
 
 const $ = (s) => document.querySelector(s);
@@ -14,8 +15,11 @@ const vals = (c, key) => (Array.isArray(c[key]) ? c[key] : [c[key]]);
 const ICON = {
   x: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>',
   ext: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M7 17L17 7M9 7h8v8"/></svg>',
-  pin: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#8C9AB8" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.2"/></svg>',
+  pin: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.2"/></svg>',
   cmp: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="5" width="7" height="14" rx="1.5"/><rect x="14" y="5" width="7" height="14" rx="1.5"/></svg>',
+  map: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2zM9 4v14M15 6v14"/></svg>',
+  zoom: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5M11 8v6M8 11h6"/></svg>',
+  links: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="5" cy="17" r="2.5"/><circle cx="19" cy="7" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="M7 15.5C10 9 13 7.5 16.6 7.4M7.4 17.6l8.1 1.2"/></svg>',
   filter: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg>',
 };
 
@@ -23,6 +27,8 @@ const ICON = {
 const [FIELDS, CO] = await Promise.all(['data/fields.json', 'data/companies.json'].map((u) => fetch(u).then((r) => r.json())));
 CO.forEach((c, i) => {
   c.color = TINT[i % TINT.length];
+  c.years = new Date().getFullYear() - c.founded;
+  c.age = c.years < 5 ? 'Under 5' : c.years < 10 ? '5 to 10' : c.years < 25 ? '10 to 25' : c.years < 50 ? '25 to 50' : 'Over 50';
   c.host = new URL(c.website).hostname.replace(/^www\./, '');
   c.sites.sort((a, b) => (b.hq ? 1 : 0) - (a.hq ? 1 : 0));
   c.sites.forEach((s, j) => { s.c = c; s.i = j; });
@@ -55,31 +61,45 @@ const map = new maplibregl.Map({
   maxZoom: MAX_Z, dragRotate: false, pitchWithRotate: false, attributionControl: { compact: true },
 });
 map.touchZoomRotate.disableRotation();
+window.map = map; // for poking at it from the browser console
 const layer = document.createElement('div');
 layer.className = 'markers';
 map.getCanvasContainer().appendChild(layer);
 const pool = new Map();
 
-// The free dark style is near-black; repaint it navy so land, water and borders read apart.
+// One base style, repainted per theme: the free dark style is near-black, so land, water and borders need their own colors.
+const MAP_COLORS = {
+  dark: { land: '#17243F', water: '#03060D', waterway: '#0A1428', green: '#1A2A49', building: '#1E2D4E', buildingLine: '#2A3C63', state: '#5A74AA', country: '#8EA8DE', road: '#283C66', text: '#C6D1E6', halo: 'rgba(3,6,13,.92)', arc: '#86B8FF' },
+  light: { land: '#F4F2ED', water: '#B3D0EC', waterway: '#B3D0EC', green: '#E2EADB', building: '#E5E1D9', buildingLine: '#D3CEC4', state: '#9AA6BC', country: '#5D6C88', road: '#FFFFFF', text: '#344058', halo: 'rgba(255,255,255,.95)', arc: '#1D5FD6' },
+};
+const theme = () => document.documentElement.dataset.theme || 'dark';
 function recolor() {
+  const C = MAP_COLORS[theme()];
   for (const l of map.getStyle().layers) {
     const set = (k, v) => map.setPaintProperty(l.id, k, v);
-    if (l.id === 'background') set('background-color', '#101A31');
-    else if (l.id === 'water') set('fill-color', '#060A14');
-    else if (l.id === 'waterway') set('line-color', '#0A1226');
-    else if (l.type === 'fill' && /^(landcover|landuse|park)/.test(l.id)) set('fill-color', '#122039');
-    else if (l.id === 'building') { set('fill-color', '#16233F'); set('fill-outline-color', '#1D2C4D'); }
-    else if (l.id === 'boundary_state') set('line-color', '#2F4372');
-    else if (l.id.startsWith('boundary_country')) set('line-color', '#46609A');
-    else if (l.type === 'line' && /^(highway|railway|road|aeroway)/.test(l.id)) set('line-color', '#1C2A4A');
-    else if (l.type === 'symbol' && l.paint && 'text-color' in l.paint) { set('text-color', '#7A8AAE'); set('text-halo-color', 'rgba(6,10,20,.8)'); }
+    if (l.id === 'background') set('background-color', C.land);
+    else if (l.id === 'water') set('fill-color', C.water);
+    else if (l.id === 'waterway') set('line-color', C.waterway);
+    else if (l.type === 'fill' && /^(landcover|landuse|park)/.test(l.id)) set('fill-color', C.green);
+    else if (l.id === 'building') { set('fill-color', C.building); set('fill-outline-color', C.buildingLine); }
+    else if (l.id === 'boundary_state') set('line-color', C.state);
+    else if (l.id.startsWith('boundary_country')) set('line-color', C.country);
+    else if (l.type === 'line' && /^(highway|railway|road|aeroway)/.test(l.id)) set('line-color', C.road);
+    else if (l.id === 'arcs') set('line-color', C.arc);
+    else if (l.type === 'symbol' && l.paint && 'text-color' in l.paint) { set('text-color', C.text); set('text-halo-color', C.halo); set('text-halo-width', 1.2); }
   }
+}
+function toggleTheme() {
+  const next = theme() === 'dark' ? 'light' : 'dark';
+  document.documentElement.dataset.theme = next;
+  localStorage.setItem('theme', next);
+  if (map.getLayer('arcs')) recolor();
 }
 
 map.on('load', () => {
-  recolor();
   map.addSource('arcs', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
-  map.addLayer({ id: 'arcs', type: 'line', source: 'arcs', paint: { 'line-color': '#6EA8FF', 'line-width': 1.5, 'line-dasharray': [3, 3], 'line-opacity': 0.85 } });
+  map.addLayer({ id: 'arcs', type: 'line', source: 'arcs', paint: { 'line-width': 2, 'line-dasharray': [3, 2.5], 'line-opacity': 0.95 } });
+  recolor();
   const id = decodeURIComponent((location.hash.match(/^#c=(.+)$/) || [])[1] || '');
   if (BY[id]) selectCo(id, true);
 });
@@ -94,7 +114,7 @@ function single(s, x, y, on, labels) {
   const c = s.c;
   return {
     key: (on ? 'on:' : 's:') + c.id + ':' + s.i, x, y, z: on ? 8 : s.hq ? 4 : 2, op: S.sel && !on ? 0.4 : 1,
-    cls: 'mk' + (on ? ' on' : '') + (labels ? ' lb' : ''), act: 'sel', id: c.id,
+    cls: 'mk' + (on ? ' on' : '') + (labels ? ' lb' : ''), act: 'sel', id: c.id, i: s.i,
     aria: `${c.name}, ${s.city}${s.hq ? ', headquarters' : ''}`,
     html: tile(c, s.hq ? 34 : 26) + `<span class="lbl">${esc(s.hq ? c.name : c.name + ' · ' + s.city.split(',')[0])}</span>`,
   };
@@ -150,7 +170,7 @@ function drawMarkers() {
     }
     seen.add(m.key);
     el.className = m.cls;
-    if (m.act) { el.dataset.act = m.act; el.dataset.id = m.id || ''; el.setAttribute('aria-label', m.aria); el._g = m.g; }
+    if (m.act) { el.dataset.act = m.act; el.dataset.id = m.id || ''; el.dataset.i = m.i ?? ''; el.setAttribute('aria-label', m.aria); el._g = m.g; }
     el.style.transform = `translate(${m.x}px, ${m.y}px)${m.shift || ''}`;
     el.style.zIndex = m.z;
     el.style.opacity = m.op;
@@ -207,6 +227,30 @@ function selectCo(id, fly) {
   if (sites.length === 1) map.flyTo({ center: [sites[0].lon, sites[0].lat], zoom: 10 });
   else map.fitBounds(boundsOf(sites), { padding: sidePad(), maxZoom: 10 });
 }
+
+// One click shows how the company's sites connect; a second click within 320 ms flies to the clicked site instead.
+let lastClick = { id: null, t: 0 }, clickTimer;
+function markerClick(id, i) {
+  const now = performance.now();
+  clearTimeout(clickTimer);
+  if (lastClick.id === id && now - lastClick.t < 320) {
+    lastClick = { id: null, t: 0 };
+    set({ sel: id, pop: null });
+    goTo(BY[id].sites[i]);
+    return;
+  }
+  lastClick = { id, t: now };
+  set({ sel: id, pop: null });
+  clickTimer = setTimeout(() => showLinks(id), 320);
+}
+function showLinks(id) {
+  const sites = BY[id].sites;
+  if (sites.length > 1) map.fitBounds(boundsOf(sites), { padding: sidePad(), maxZoom: 10 });
+}
+const goTo = (s) => map.flyTo({ center: [s.lon, s.lat], zoom: 14 });
+// the map zooms on double-click by itself; keep that off when the double-click lands on a logo
+window.addEventListener('dblclick', (e) => { if (e.target.closest?.('.mk, .pop')) e.stopPropagation(); }, true);
+const mapsUrl = (c, s) => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(c.name + ', ' + s.city)}`;
 
 function toggleF(key, v) {
   const cur = S.f[key];
@@ -294,12 +338,13 @@ function render() {
     const facts = [['Size', SIZE_TXT[sel.size]], ['Revenue (est.)', sel.revenue], ['Stage', sel.stage], ['Role', sel.roles.join(', ')], ['Where they fly', sel.orbits.join(', ') || 'Not orbit-specific'], ['Mission', sel.missions.join(', ')]];
     $('#card').setAttribute('aria-label', sel.name);
     $('#card').innerHTML = `<div class="card">
-      <div class="chead">${tile(sel, 52)}<div><h2>${esc(sel.name)}</h2><div class="sub">${esc(sel.sites[0].city)} · Founded ${sel.founded}</div></div><button class="x hv" data-act="closeSel" aria-label="Close details" style="align-self:flex-start">${ICON.x}</button></div>
+      <div class="chead">${tile(sel, 52)}<div><h2>${esc(sel.name)}</h2><div class="sub">${esc(sel.sites[0].city)} · ${yearsTxt(sel)}</div></div><button class="x hv" data-act="closeSel" aria-label="Close details" style="align-self:flex-start">${ICON.x}</button></div>
       <div class="desc">${esc(sel.description)}</div>
+      <div class="quick"><button class="qbtn" data-act="goto">${ICON.zoom}Go to company</button>${sel.sites.length > 1 ? `<button class="qbtn" data-act="links">${ICON.links}All ${sel.sites.length} sites</button>` : ''}</div>
       <div class="tags">${sel.markets.map((m) => `<span>${esc(m)}</span>`).join('')}</div>
       <dl class="facts">${facts.map(([k, v]) => `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>
       <div class="stitle">${sel.sites.length === 1 ? 'Location' : sel.sites.length + ' locations'}</div>
-      ${sel.sites.map((s, i) => `<button class="site hv" data-act="site" data-i="${i}">${ICON.pin}<span>${esc(s.city)}</span><b>${s.hq ? 'HQ' : ''}</b></button>`).join('')}
+      ${sel.sites.map((s, i) => `<div class="siterow"><button class="site hv" data-act="site" data-i="${i}" aria-label="Zoom to ${esc(s.city)}">${ICON.pin}<span>${esc(s.city)}</span><b>${s.hq ? 'HQ' : ''}</b></button><a class="gmaps hv" href="${esc(mapsUrl(sel, s))}" target="_blank" rel="noopener" aria-label="Open ${esc(sel.name)}, ${esc(s.city)} in Google Maps">${ICON.map}Maps</a></div>`).join('')}
       <div class="actions"><a class="cta" href="${esc(sel.website)}" target="_blank" rel="noopener">Website ${ICON.ext}</a><a class="cta primary" href="${esc(sel.careers)}" target="_blank" rel="noopener">Careers ${ICON.ext}</a></div>
       <button class="cmpbtn" data-act="cmp" data-id="${esc(sel.id)}">${ICON.cmp}${esc(cmpLabel)}</button></div>`;
   }
@@ -313,8 +358,8 @@ function render() {
   }
   $('#compare').hidden = !(S.cmpOpen && b);
   if (S.cmpOpen && b) {
-    const rows = [['Founded', (c) => String(c.founded)], ['Headquarters', (c) => c.sites[0].city], ['Locations', (c) => String(c.sites.length)], ['Size', (c) => SIZE_TXT[c.size]], ['Revenue (est.)', (c) => c.revenue], ['Stage', (c) => c.stage], ['Role', (c) => c.roles.join(', ')], ['Market', (c) => c.markets.join(', ')], ['Where they fly', (c) => c.orbits.join(', ') || 'Not orbit-specific'], ['Mission', (c) => c.missions.join(', ')], ['Industry', (c) => c.industry.join(', ')]];
-    const who = (c) => `<div class="who">${tile(c, 56)}<div><strong>${esc(c.name)}</strong><div class="sub">${esc(c.sites[0].city)} · Founded ${c.founded}</div></div></div>`;
+    const rows = [['Founded', (c) => String(c.founded)], ['Years active', (c) => String(c.years)], ['Headquarters', (c) => c.sites[0].city], ['Locations', (c) => String(c.sites.length)], ['Size', (c) => SIZE_TXT[c.size]], ['Revenue (est.)', (c) => c.revenue], ['Stage', (c) => c.stage], ['Role', (c) => c.roles.join(', ')], ['Market', (c) => c.markets.join(', ')], ['Where they fly', (c) => c.orbits.join(', ') || 'Not orbit-specific'], ['Mission', (c) => c.missions.join(', ')], ['Industry', (c) => c.industry.join(', ')]];
+    const who = (c) => `<div class="who">${tile(c, 56)}<div><strong>${esc(c.name)}</strong><div class="sub">${esc(c.sites[0].city)} · ${yearsTxt(c)}</div></div></div>`;
     const links = (c) => `<div class="links"><a class="cta" href="${esc(c.website)}" target="_blank" rel="noopener">Website</a><a class="cta primary" href="${esc(c.careers)}" target="_blank" rel="noopener">Careers</a></div>`;
     $('#compare').innerHTML = `<div class="dialog cmp" role="dialog" aria-modal="true" aria-label="Compare companies" data-act="noop">
       <button class="x hv" data-act="closeCmp" aria-label="Close compare">${ICON.x}</button>
@@ -353,10 +398,13 @@ document.addEventListener('click', (e) => {
     case 'filters': set({ showF: !S.showF }); break;
     case 'clearF': set({ f: emptyF() }); break;
     case 'f': toggleF(d.k, d.v); break;
-    case 'sel': selectCo(d.id, false); break;
+    case 'sel': if (el.classList.contains('mk')) markerClick(d.id, +d.i || 0); else selectCo(d.id, false); break;
+    case 'goto': goTo(BY[S.sel].sites[0]); break;
+    case 'links': showLinks(S.sel); break;
+    case 'theme': toggleTheme(); break;
     case 'grp': groupPick(el._g); break;
     case 'closeSel': set({ sel: null }); break;
-    case 'site': { const s = BY[S.sel].sites[+d.i]; map.flyTo({ center: [s.lon, s.lat], zoom: Math.max(map.getZoom(), 12) }); break; }
+    case 'site': goTo(BY[S.sel].sites[+d.i]); break;
     case 'cmp': toggleCmp(d.id); break;
     case 'openCmp': set({ cmpOpen: true }); break;
     case 'closeCmp': set({ cmpOpen: false }); break;

@@ -22,6 +22,7 @@ for (const [i, c] of companies.entries()) {
     if (c[k] != null && !/^(https:\/\/|logos\/)/.test(c[k])) err(`"${k}" must start with https:// (or logos/ for a logo)`);
   }
   for (const f of fields) {
+    if (f.derived) continue;
     const v = c[f.key];
     const list = Array.isArray(v) ? v : [v];
     if (!Array.isArray(v) && typeof v !== 'string') { err(`"${f.key}" is required`); continue; }

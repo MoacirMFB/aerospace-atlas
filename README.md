@@ -1,8 +1,11 @@
 # Aerospace Atlas
 
-An open, interactive map of US aerospace and space companies. Zoom in to find where companies are, click a logo for the website and careers page, filter by market, orbit, mission, size, stage, role and revenue, and compare two companies side by side.
+An open, interactive map of US aerospace and space companies. Zoom in to find where companies are, click a logo for the website and careers page, filter by market, orbit, mission, years active, size, stage, role and revenue, and compare two companies side by side.
 
 - Scroll to zoom, drag to move. Grouped logos split apart as you zoom in.
+- Click a logo once to see all of the company's sites, connected by lines. Double-click it to zoom in to that site.
+- Each site in the company card has a Maps link that opens it in Google Maps.
+- Light and dark mode: the sun/moon button. It starts from your system setting.
 - Ctrl K, Ctrl F or `/` (⌘K on Mac) to search companies, cities and sectors.
 - Share a company with a link: `…/#c=spacex`.
 
@@ -27,13 +30,15 @@ All data is in [`data/companies.json`](data/companies.json), one company per lin
  "markets":["Spacecraft"],"orbits":["LEO"],"missions":["Commercial"],
  "industry":["Upstream"],"roles":["Supplier"],
  "size":"Small","stage":"Startup","revenue":"Not public",
- "sites":[{"city":"Denver, CO","lat":39.74,"lon":-104.99,"hq":true}]}
+ "sites":[{"city":"Denver, CO","hq":true}]}
 ```
 
 - `short`: 1 to 3 letters, shown when no logo loads.
 - `sites`: every office, factory or launch site; exactly one has `"hq": true`.
 - `size`: Small (under 200 staff), Medium (200 to 2,000), Large (2,000+).
 - `revenue`: an estimate band, or `Not public`.
+- Years active is computed from `founded`; do not add it.
+- `lat`/`lon`: leave them out and run `node scripts/geocode.mjs` to fill them in from OpenStreetMap. Check the result: a city name can match the wrong place.
 - `logo` (optional): a file in `logos/`, such as `"logos/acme-space.svg"`. Without it, the map uses the company's website icon, then its initials.
 
 Check your change before opening a pull request (the same check runs on every pull request):

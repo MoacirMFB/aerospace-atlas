@@ -114,7 +114,7 @@ function single(s, x, y, on, labels) {
   const c = s.c;
   return {
     key: (on ? 'on:' : 's:') + c.id + ':' + s.i, x, y, z: on ? 8 : s.hq ? 4 : 2, op: S.sel && !on ? 0.4 : 1,
-    cls: 'mk' + (on ? ' on' : '') + (labels ? ' lb' : ''), act: 'sel', id: c.id, i: s.i,
+    cls: 'mk' + (s.hq ? '' : ' st') + (on ? ' on' : '') + (labels ? ' lb' : ''), act: 'sel', id: c.id, i: s.i,
     aria: `${c.name}, ${s.city}${s.hq ? ', headquarters' : ''}`,
     html: tile(c, s.hq ? 34 : 26) + `<span class="lbl">${esc(s.hq ? c.name : c.name + ' · ' + s.city.split(',')[0])}</span>`,
   };

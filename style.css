@@ -94,6 +94,9 @@ kbd { font: 600 11px/1 Inter, sans-serif; color: var(--soft); border: 1px solid 
 .mk { position: absolute; left: 0; top: 0; width: 44px; height: 44px; margin: -22px 0 0 -22px; padding: 0; border: 0; background: transparent; cursor: pointer; display: flex; align-items: center; justify-content: center; pointer-events: auto; }
 .mk > .tile, .mk > .stack { transition: transform .15s ease; box-shadow: 0 3px 10px var(--shadow); }
 .mk:hover > .tile, .mk:hover > .stack { transform: scale(1.1); }
+.mk > .tile { border-radius: 22%; }
+.mk.st > .tile { border-radius: 50%; }
+.mk.st > .tile img { inset: 18%; width: 64%; height: 64%; }
 .mk:hover { z-index: 20 !important; }
 .mk.on > .tile { box-shadow: 0 0 0 3px var(--accent), 0 6px 16px var(--shadow); }
 .lbl { position: absolute; top: 40px; left: 50%; transform: translateX(-50%); white-space: nowrap; padding: 3px 7px; border-radius: 6px; background: var(--label-bg); color: var(--text); box-shadow: 0 1px 4px var(--shadow); font: 600 12px/1.2 Inter, sans-serif; pointer-events: none; opacity: 0; transition: opacity .15s ease; }
@@ -121,6 +124,7 @@ kbd { font: 600 11px/1 Inter, sans-serif; color: var(--soft); border: 1px solid 
 .legend a { color: var(--link); }
 .sq { width: 10px; height: 10px; border-radius: 3px; background: var(--tile); border: 1px solid var(--tile-line); }
 .sq.big { width: 14px; height: 14px; border-radius: 4px; }
+.sq.round { border-radius: 50%; }
 .dot { min-width: 16px; height: 16px; border-radius: 8px; background: var(--accent); color: var(--ink); font: 700 10px/16px Inter, sans-serif; text-align: center; font-style: normal; }
 .zoom { position: absolute; right: 16px; bottom: 34px; z-index: 20; display: flex; overflow: hidden; }
 .zoom button { width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; border: 0; background: transparent; cursor: pointer; }

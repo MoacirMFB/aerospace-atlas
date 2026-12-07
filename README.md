@@ -1,0 +1,54 @@
+# Aerospace Atlas
+
+An open, interactive map of US aerospace and space companies. Zoom in to find where companies are, click a logo for the website and careers page, filter by market, orbit, mission, size, stage, role and revenue, and compare two companies side by side.
+
+- Scroll to zoom, drag to move. Grouped logos split apart as you zoom in.
+- Ctrl K, Ctrl F or `/` (⌘K on Mac) to search companies, cities and sectors.
+- Share a company with a link: `…/#c=spacex`.
+
+## Run it locally
+
+No build step. Serve the folder and open it:
+
+```bash
+python3 -m http.server 8000
+```
+
+Then open http://localhost:8000.
+
+## Add or fix a company
+
+All data is in [`data/companies.json`](data/companies.json), one company per line. Allowed filter values are in [`data/fields.json`](data/fields.json).
+
+```json
+{"id":"acme-space","name":"Acme Space","short":"AS","founded":2021,
+ "website":"https://acme.space","careers":"https://acme.space/careers",
+ "description":"One short line about what they do.",
+ "markets":["Spacecraft"],"orbits":["LEO"],"missions":["Commercial"],
+ "industry":["Upstream"],"roles":["Supplier"],
+ "size":"Small","stage":"Startup","revenue":"Not public",
+ "sites":[{"city":"Denver, CO","lat":39.74,"lon":-104.99,"hq":true}]}
+```
+
+- `short`: 1 to 3 letters, shown when no logo loads.
+- `sites`: every office, factory or launch site; exactly one has `"hq": true`.
+- `size`: Small (under 200 staff), Medium (200 to 2,000), Large (2,000+).
+- `revenue`: an estimate band, or `Not public`.
+- `logo` (optional): a file in `logos/`, such as `"logos/acme-space.svg"`. Without it, the map uses the company's website icon, then its initials.
+
+Check your change before opening a pull request (the same check runs on every pull request):
+
+```bash
+node scripts/validate.mjs
+```
+
+## Publish on GitHub Pages
+
+Push to GitHub, then in the repository go to Settings, Pages, and choose "Deploy from a branch", branch `main`, folder `/ (root)`.
+
+## Credits and notes
+
+- Map: [MapLibre GL JS](https://maplibre.org), tiles from [OpenFreeMap](https://openfreemap.org), data © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors.
+- Website icons load from Google's favicon service in the visitor's browser. Add files to `logos/` to avoid that.
+- Company names and logos are trademarks of their owners. They are used only to identify each company and do not imply endorsement. To have a logo removed or corrected, open an issue.
+- Company data is approximate and community-maintained. Corrections are welcome.

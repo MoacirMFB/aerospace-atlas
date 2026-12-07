@@ -1,0 +1,44 @@
+// Checks data/companies.json against data/fields.json. Run: node scripts/validate.mjs
+import { readFileSync } from 'node:fs';
+
+const read = (p) => JSON.parse(readFileSync(new URL('../' + p, import.meta.url), 'utf8'));
+const fields = read('data/fields.json');
+const companies = read('data/companies.json');
+const errors = [];
+const ids = new Set();
+
+for (const [i, c] of companies.entries()) {
+  const at = `#${i} ${c.name || '(no name)'}`;
+  const err = (msg) => errors.push(`${at}: ${msg}`);
+  for (const k of ['id', 'name', 'short', 'website', 'careers', 'description']) {
+    if (typeof c[k] !== 'string' || !c[k].trim()) err(`"${k}" is required`);
+  }
+  if (!/^[a-z0-9-]+$/.test(c.id || '')) err('"id" must be lowercase letters, digits and dashes');
+  if (ids.has(c.id)) err(`duplicate id "${c.id}"`);
+  ids.add(c.id);
+  if ((c.short || '').length > 3) err('"short" is at most 3 characters');
+  if (!Number.isInteger(c.founded) || c.founded < 1850 || c.founded > new Date().getFullYear()) err('"founded" must be a year');
+  for (const k of ['website', 'careers', 'logo']) {
+    if (c[k] != null && !/^(https:\/\/|logos\/)/.test(c[k])) err(`"${k}" must start with https:// (or logos/ for a logo)`);
+  }
+  for (const f of fields) {
+    const v = c[f.key];
+    const list = Array.isArray(v) ? v : [v];
+    if (!Array.isArray(v) && typeof v !== 'string') { err(`"${f.key}" is required`); continue; }
+    for (const x of list) if (!f.options.includes(x)) err(`"${f.key}" has unknown value "${x}" (allowed: ${f.options.join(', ')})`);
+  }
+  if (!Array.isArray(c.sites) || !c.sites.length) { err('needs at least one site'); continue; }
+  if (c.sites.filter((s) => s.hq).length !== 1) err('exactly one site needs "hq": true');
+  for (const s of c.sites) {
+    if (!s.city) err('a site is missing "city"');
+    // ponytail: rough box around the 50 states and territories; tighten if it lets typos through
+    if (!(s.lat > 13 && s.lat < 72 && s.lon > -180 && s.lon < -64)) err(`site "${s.city}" has lat/lon outside the US`);
+  }
+}
+
+if (errors.length) {
+  console.error(errors.join('\n'));
+  console.error(`\n${errors.length} problem(s) in data/companies.json`);
+  process.exit(1);
+}
+console.log(`OK: ${companies.length} companies, ${companies.reduce((n, c) => n + c.sites.length, 0)} sites`);

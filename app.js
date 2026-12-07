@@ -317,7 +317,7 @@ function render() {
   const active = CO.filter(passes);
   const nF = FIELDS.reduce((n, g) => n + S.f[g.key].length, 0);
   const sites = active.reduce((n, c) => n + c.sites.length, 0);
-  $('#count').textContent = (active.length === CO.length ? `${CO.length} companies` : `${active.length} of ${CO.length} companies`) + ` · ${sites} locations`;
+  $('#count').textContent = (active.length === CO.length ? `${CO.length} organizations` : `${active.length} of ${CO.length} organizations`) + ` · ${sites} locations`;
   $('#nF').hidden = !nF;
   $('#nF').textContent = nF;
   $('#filtersBtn').setAttribute('aria-expanded', S.showF);
@@ -341,7 +341,7 @@ function render() {
   if (sel) {
     const other = S.cmp.find((id) => id !== sel.id);
     const cmpLabel = S.cmp.includes(sel.id) ? 'Remove from compare' : other ? `Compare with ${BY[other].name}` : 'Add to compare';
-    const facts = [['Size', SIZE_TXT[sel.size]], ['Revenue (est.)', sel.revenue], ['Stage', sel.stage], ['Role', sel.roles.join(', ')], ['Where they fly', sel.orbits.join(', ') || 'Not orbit-specific'], ['Mission', sel.missions.join(', ')]];
+    const facts = [...(sel.type === 'Company' ? [['Size', SIZE_TXT[sel.size]], ['Revenue (est.)', sel.revenue], ['Stage', sel.stage]] : [['Type', sel.type], ['Size', SIZE_TXT[sel.size]]]), ['Role', sel.roles.join(', ')], ['Where they fly', sel.orbits.join(', ') || 'Not orbit-specific'], ['Mission', sel.missions.join(', ')]];
     $('#card').setAttribute('aria-label', sel.name);
     $('#card').innerHTML = `<div class="card">
       <div class="chead">${tile(sel, 52)}<div><h2>${esc(sel.name)}</h2><div class="sub">${esc(sel.sites[0].city)} · ${yearsTxt(sel)}</div></div><button class="x hv" data-act="closeSel" aria-label="Close details" style="align-self:flex-start">${ICON.x}</button></div>
@@ -364,7 +364,7 @@ function render() {
   }
   $('#compare').hidden = !(S.cmpOpen && b);
   if (S.cmpOpen && b) {
-    const rows = [['Founded', (c) => String(c.founded)], ['Years active', (c) => String(c.years)], ['Headquarters', (c) => c.sites[0].city], ['Locations', (c) => String(c.sites.length)], ['Size', (c) => SIZE_TXT[c.size]], ['Revenue (est.)', (c) => c.revenue], ['Stage', (c) => c.stage], ['Role', (c) => c.roles.join(', ')], ['Market', (c) => c.markets.join(', ')], ['Where they fly', (c) => c.orbits.join(', ') || 'Not orbit-specific'], ['Mission', (c) => c.missions.join(', ')], ['Industry', (c) => c.industry.join(', ')]];
+    const rows = [['Type', (c) => c.type], ['Founded', (c) => String(c.founded)], ['Years active', (c) => String(c.years)], ['Headquarters', (c) => c.sites[0].city], ['Locations', (c) => String(c.sites.length)], ['Size', (c) => SIZE_TXT[c.size]], ['Revenue (est.)', (c) => c.revenue], ['Stage', (c) => c.stage], ['Role', (c) => c.roles.join(', ')], ['Market', (c) => c.markets.join(', ')], ['Where they fly', (c) => c.orbits.join(', ') || 'Not orbit-specific'], ['Mission', (c) => c.missions.join(', ')], ['Industry', (c) => c.industry.join(', ')]];
     const who = (c) => `<div class="who">${tile(c, 56)}<div><strong>${esc(c.name)}</strong><div class="sub">${esc(c.sites[0].city)} · ${yearsTxt(c)}</div></div></div>`;
     const links = (c) => `<div class="links"><a class="cta" href="${esc(c.website)}" target="_blank" rel="noopener">Website</a><a class="cta primary" href="${esc(c.careers)}" target="_blank" rel="noopener">Careers</a></div>`;
     $('#compare').innerHTML = `<div class="dialog cmp" role="dialog" aria-modal="true" aria-label="Compare companies" data-act="noop">
@@ -383,7 +383,7 @@ function renderPal() {
   let last = null;
   $('#palList').innerHTML = items.length ? items.map((it, i) => {
     let head = '';
-    if (it.type !== last) { last = it.type; head = `<div class="phd">${it.type === 'co' ? (q ? 'Companies' : 'Newest companies') : (q ? 'Filters' : 'Try a filter')}</div>`; }
+    if (it.type !== last) { last = it.type; head = `<div class="phd">${it.type === 'co' ? (q ? 'Organizations' : 'Newest') : (q ? 'Filters' : 'Try a filter')}</div>`; }
     const act = i === S.act ? ' act' : '';
     return head + (it.type === 'co'
       ? `<button class="row${act}" role="option" aria-selected="${!!act}" data-act="pi" data-i="${i}">${tile(it.c, 32)}<span><strong>${esc(it.c.name)}</strong><small>${esc(it.c.sites[0].city)} · ${esc(it.c.markets.slice(0, 2).join(', '))}</small></span></button>`

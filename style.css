@@ -44,7 +44,6 @@ kbd { font: 600 11px/1 Inter, sans-serif; color: var(--soft); border: 1px solid 
 .chip:hover { border-color: var(--accent); }
 .chip.on { border-color: var(--accent); background: var(--accent-soft); color: var(--text); }
 .chips .chip { background: var(--glass); }
-.theme { width: 44px; justify-content: center; padding: 0; }
 .chip small { font-size: 11px; color: var(--muted); }
 .link { height: 32px; padding: 0 10px; border: 0; border-radius: 8px; background: transparent; color: var(--link); font-size: 13px; font-weight: 600; cursor: pointer; }
 

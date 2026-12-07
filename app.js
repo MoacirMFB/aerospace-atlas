@@ -20,8 +20,27 @@ const ICON = {
   map: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2zM9 4v14M15 6v14"/></svg>',
   zoom: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5M11 8v6M8 11h6"/></svg>',
   links: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="5" cy="17" r="2.5"/><circle cx="19" cy="7" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="M7 15.5C10 9 13 7.5 16.6 7.4M7.4 17.6l8.1 1.2"/></svg>',
+  chev: '<svg class="chev" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>',
   filter: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg>',
 };
+
+const STATES = { AL: 'Alabama', AK: 'Alaska', AZ: 'Arizona', AR: 'Arkansas', CA: 'California', CO: 'Colorado', CT: 'Connecticut', DE: 'Delaware', DC: 'District of Columbia', FL: 'Florida', GA: 'Georgia', HI: 'Hawaii', ID: 'Idaho', IL: 'Illinois', IN: 'Indiana', IA: 'Iowa', KS: 'Kansas', KY: 'Kentucky', LA: 'Louisiana', ME: 'Maine', MD: 'Maryland', MA: 'Massachusetts', MI: 'Michigan', MN: 'Minnesota', MS: 'Mississippi', MO: 'Missouri', MT: 'Montana', NE: 'Nebraska', NV: 'Nevada', NH: 'New Hampshire', NJ: 'New Jersey', NM: 'New Mexico', NY: 'New York', NC: 'North Carolina', ND: 'North Dakota', OH: 'Ohio', OK: 'Oklahoma', OR: 'Oregon', PA: 'Pennsylvania', PR: 'Puerto Rico', RI: 'Rhode Island', SC: 'South Carolina', SD: 'South Dakota', TN: 'Tennessee', TX: 'Texas', UT: 'Utah', VT: 'Vermont', VA: 'Virginia', WA: 'Washington', WV: 'West Virginia', WI: 'Wisconsin', WY: 'Wyoming' };
+const ABBR = Object.fromEntries(Object.entries(STATES).map(([k, v]) => [v, k]));
+// Extra words so a search finds a category by its everyday name (searching "robotics" finds in-space servicing).
+const SYN = {
+  Launch: 'rocket rockets launcher launch vehicle', Spacecraft: 'satellite satellites smallsat cubesat bus spacecraft', 'Earth observation': 'imagery remote sensing eo sar radar hyperspectral weather climate',
+  Telecom: 'communications connectivity broadband satcom internet iot', 'Human spaceflight': 'astronaut crew space station habitat', 'In-space services': 'servicing refueling debris docking robotics robotic in-orbit manufacturing',
+  'Propulsion & parts': 'engine engines thruster components supplier parts propulsion', 'Ground & software': 'software ground station data analytics ai cyber', Aviation: 'aircraft airplane plane drone drones uav uas evtol helicopter jet',
+  Defense: 'military missile missiles weapons hypersonic national security', Advisory: 'consulting consultant research policy analysis',
+  Airspace: 'atmosphere stratosphere', VLEO: 'very low earth orbit', LEO: 'low earth orbit', MEO: 'medium earth orbit gps navigation', GEO: 'geostationary geosynchronous',
+  Cislunar: 'moon lunar orbit', 'Lunar surface': 'moon lunar lander rover', 'Deep space': 'mars asteroid planetary interplanetary', Suborbital: 'sounding rocket',
+  Government: 'agency federal gov government military', Academia: 'university college school academic lab', Nonprofit: 'non-profit association society foundation',
+  'Prime contractor': 'prime contractor', 'Advisor / research': 'advisor consultant research lab',
+};
+const words = (t) => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').split(/[^a-z0-9&+]+/).filter(Boolean);
+// Every word of the query must start a word somewhere in the organization's text.
+// ponytail: names and cities match as you type; other words of 3 letters or fewer must match whole, so GEO is not Georgia
+const matches = (c, q) => { const ws = words(q); return ws.length > 0 && ws.every((w) => c.pre.some((h) => h.startsWith(w)) || c.hay.some((h) => (w.length > 3 ? h.startsWith(w) : h === w))); };
 
 // ---------- data ----------
 const [FIELDS, CO] = await Promise.all(['data/fields.json', 'data/companies.json'].map((u) => fetch(u).then((r) => r.json())));
@@ -31,15 +50,24 @@ CO.forEach((c, i) => {
   c.age = c.years < 5 ? 'Under 5' : c.years < 10 ? '5 to 10' : c.years < 25 ? '10 to 25' : c.years < 50 ? '25 to 50' : 'Over 50';
   c.host = new URL(c.website).hostname.replace(/^www\./, '');
   c.sites.sort((a, b) => (b.hq ? 1 : 0) - (a.hq ? 1 : 0));
-  c.sites.forEach((s, j) => { s.c = c; s.i = j; });
-  c.hay = [c.name, c.description, c.host, ...FIELDS.flatMap((g) => vals(c, g.key)), ...c.sites.map((s) => s.city)].join(' ').toLowerCase();
+  c.sites.forEach((s, j) => { s.c = c; s.i = j; s.state = STATES[s.city.split(', ').pop()] || ''; });
+  c.states = [...new Set(c.sites.map((s) => s.state).filter(Boolean))];
+});
+// State is worked out from each site's city, so it needs no field in the data.
+FIELDS.splice(1, 0, { key: 'states', label: 'State', hint: 'any location', options: [...new Set(CO.flatMap((c) => c.states))].sort() });
+CO.forEach((c) => {
+  const v = FIELDS.flatMap((g) => vals(c, g.key));
+  c.pre = words([c.name, ...c.sites.map((s) => s.city)].join(' '));
+  c.hay = [...new Set(words([c.name, c.description, c.host, ...v, ...v.map((x) => SYN[x] || ''), ...c.sites.map((s) => s.city), ...c.states.map((x) => ABBR[x])].join(' ')))];
 });
 const BY = Object.fromEntries(CO.map((c) => [c.id, c]));
-const FACETS = FIELDS.flatMap((g) => g.options.map((o) => ({ key: g.key, group: g.label, label: o, n: CO.filter((c) => vals(c, g.key).includes(o)).length })));
+const FACETS = FIELDS.flatMap((g) => g.options.map((o) => ({ key: g.key, group: g.label, label: o, n: CO.filter((c) => vals(c, g.key).includes(o)).length, hay: words([o, SYN[o] || '', g.key === 'states' ? ABBR[o] : ''].join(' ')) })));
 const emptyF = () => Object.fromEntries(FIELDS.map((g) => [g.key, []]));
 
-const S = { f: emptyF(), sel: null, cmp: [], cmpOpen: false, pal: false, q: '', act: 0, showF: false, pop: null };
-const passes = (c) => FIELDS.every((g) => !S.f[g.key].length || S.f[g.key].some((v) => vals(c, g.key).includes(v)));
+const S = { f: emptyF(), text: '', fold: new Set(JSON.parse(localStorage.getItem('fold') || '["states"]')), sel: null, cmp: [], cmpOpen: false, pal: false, q: '', act: 0, showF: false, pop: null };
+// With a state filter on, only the sites in those states are drawn.
+const siteOk = (s) => !S.f.states.length || S.f.states.includes(s.state);
+const passes = (c) => (!S.text || matches(c, S.text)) && FIELDS.every((g) => !S.f[g.key].length || S.f[g.key].some((v) => vals(c, g.key).includes(v)));
 
 // ---------- logos: the company's own icon, falling back to its initials ----------
 // ponytail: favicon service at view time; drop files in logos/ and set "logo" for crisp ones
@@ -133,6 +161,7 @@ function drawMarkers() {
   for (const c of CO) {
     if (c === sel || !passes(c)) continue;
     for (const s of c.sites) {
+      if (!siteOk(s)) continue;
       const p = map.project([s.lon, s.lat]);
       if (p.x > -60 && p.x < w + 60 && p.y > -60 && p.y < h + 60) pts.push({ s, c, x: p.x, y: p.y });
     }
@@ -258,6 +287,7 @@ const goTo = (s) => map.flyTo({ center: [s.lon, s.lat], zoom: 14 });
 window.addEventListener('dblclick', (e) => { if (e.target.closest?.('.mk, .pop')) e.stopPropagation(); }, true);
 const mapsUrl = (c, s) => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(c.name + ', ' + s.city)}`;
 
+const saveFold = () => localStorage.setItem('fold', JSON.stringify([...S.fold]));
 function toggleF(key, v) {
   const cur = S.f[key];
   set({ f: { ...S.f, [key]: cur.includes(v) ? cur.filter((x) => x !== v) : [...cur, v] }, pop: null });
@@ -301,22 +331,27 @@ function palItems() {
       ...['Lunar surface', 'VLEO', 'Startup'].map((l) => FACETS.find((x) => x.label === l)).filter(Boolean).map((x) => ({ type: 'facet', x })),
     ];
   }
+  const ws = words(q);
   const score = (c) => (c.name.toLowerCase().startsWith(q) ? 0 : c.name.toLowerCase().includes(q) ? 1 : 2);
-  return [
-    ...CO.filter((c) => c.hay.includes(q)).sort((a, b) => score(a) - score(b)).slice(0, 6).map((c) => ({ type: 'co', c })),
-    ...FACETS.filter((x) => x.label.toLowerCase().includes(q)).slice(0, 3).map((x) => ({ type: 'facet', x })),
-  ];
+  const hits = CO.filter((c) => matches(c, q)).sort((a, b) => score(a) - score(b));
+  const exact = (x) => x.label.toLowerCase() === q || (x.key === 'states' && ABBR[x.label].toLowerCase() === q);
+  const facets = FACETS.filter((x) => x.n && ws.every((w) => x.hay.some((h) => h.startsWith(w)))).sort((a, b) => exact(b) - exact(a)).slice(0, 4).map((x) => ({ type: 'facet', x }));
+  const cos = hits.slice(0, 8).map((c) => ({ type: 'co', c }));
+  const all = hits.length > 1 ? [{ type: 'all', q: S.q.trim(), n: hits.length }] : [];
+  // A query that names a filter exactly (GEO, Texas, upstream) puts that filter first.
+  return facets.length && exact(facets[0].x) ? [...facets, ...all, ...cos] : [...all, ...cos, ...facets];
 }
 function runItem(it) {
   if (it.type === 'co') selectCo(it.c.id, true);
+  else if (it.type === 'all') { set({ text: it.q, pal: false, sel: null }); map.fitBounds(US, { padding: 40 }); }
   else { const cur = S.f[it.x.key]; set({ f: { ...S.f, [it.x.key]: cur.includes(it.x.label) ? cur : [...cur, it.x.label] }, pal: false }); }
 }
 
 // ---------- rendering ----------
 function render() {
   const active = CO.filter(passes);
-  const nF = FIELDS.reduce((n, g) => n + S.f[g.key].length, 0);
-  const sites = active.reduce((n, c) => n + c.sites.length, 0);
+  const nF = FIELDS.reduce((n, g) => n + S.f[g.key].length, 0) + (S.text ? 1 : 0);
+  const sites = active.reduce((n, c) => n + c.sites.filter(siteOk).length, 0);
   $('#count').textContent = (active.length === CO.length ? `${CO.length} organizations` : `${active.length} of ${CO.length} organizations`) + ` · ${sites} locations`;
   $('#nF').hidden = !nF;
   $('#nF').textContent = nF;
@@ -324,16 +359,21 @@ function render() {
 
   const chips = FIELDS.flatMap((g) => S.f[g.key].map((v) => `<button class="chip on" data-act="f" data-k="${g.key}" data-v="${esc(v)}" aria-label="Remove filter ${esc(v)}">${esc(v)} ${ICON.x}</button>`));
   $('#chips').hidden = !nF || S.showF;
+  if (S.text) chips.unshift(`<button class="chip on" data-act="clearText" aria-label="Remove search ${esc(S.text)}">“${esc(S.text)}” ${ICON.x}</button>`);
   $('#chips').innerHTML = chips.join('') + '<button class="link" data-act="clearF">Clear all</button>';
 
   $('#filters').hidden = !S.showF;
   if (S.showF) {
-    $('#filters').innerHTML = `<div class="phead"><h2>Filters</h2><button class="link" data-act="clearF">Clear</button><button class="x hv" data-act="filters" aria-label="Close filters">${ICON.x}</button></div>` +
-      FIELDS.map((g) => `<div class="group"><div class="glabel"><span>${esc(g.label)}</span><span>${esc(g.hint || '')}</span></div><div class="opts">` +
+    $('#filters').innerHTML = `<div class="phead"><h2>Filters</h2><button class="link" data-act="foldAll">${S.fold.size === FIELDS.length ? 'Expand all' : 'Collapse all'}</button><button class="link" data-act="clearF">Clear</button><button class="x hv" data-act="filters" aria-label="Close filters">${ICON.x}</button></div>` +
+      (S.text ? `<div class="group"><div class="opts"><button class="chip on" data-act="clearText">“${esc(S.text)}” ${ICON.x}</button></div></div>` : '') +
+      FIELDS.map((g) => {
+        const shut = S.fold.has(g.key), n = S.f[g.key].length;
+        return `<div class="group${shut ? ' shut' : ''}"><button class="glabel" data-act="fold" data-k="${g.key}" aria-expanded="${!shut}"><span>${ICON.chev}${esc(g.label)}${n ? ` <i class="gn">${n}</i>` : ''}</span><span>${esc(g.hint || '')}</span></button>${shut ? '' : '<div class="opts">' +
         g.options.map((o) => {
           const on = S.f[g.key].includes(o), n = FACETS.find((x) => x.key === g.key && x.label === o).n;
           return `<button class="chip${on ? ' on' : ''}" data-act="f" data-k="${g.key}" data-v="${esc(o)}" aria-pressed="${on}">${esc(o)}<small>${n}</small></button>`;
-        }).join('') + '</div></div>').join('');
+        }).join('') + '</div>'}</div>`;
+      }).join('');
   }
 
   const sel = S.sel && BY[S.sel];
@@ -383,12 +423,13 @@ function renderPal() {
   let last = null;
   $('#palList').innerHTML = items.length ? items.map((it, i) => {
     let head = '';
-    if (it.type !== last) { last = it.type; head = `<div class="phd">${it.type === 'co' ? (q ? 'Organizations' : 'Newest') : (q ? 'Filters' : 'Try a filter')}</div>`; }
+    if (it.type !== last && it.type !== 'all') { last = it.type; head = `<div class="phd">${it.type === 'co' ? (q ? 'Organizations' : 'Newest') : (q ? 'Filters' : 'Try a filter')}</div>`; }
     const act = i === S.act ? ' act' : '';
+    if (it.type === 'all') return `<button class="row${act}" role="option" aria-selected="${!!act}" data-act="pi" data-i="${i}"><span class="ficon">${ICON.map}</span><span><strong>Show all ${it.n} matches on the map</strong><small>Filter by “${esc(it.q)}”</small></span></button>`;
     return head + (it.type === 'co'
       ? `<button class="row${act}" role="option" aria-selected="${!!act}" data-act="pi" data-i="${i}">${tile(it.c, 32)}<span><strong>${esc(it.c.name)}</strong><small>${esc(it.c.sites[0].city)} · ${esc(it.c.markets.slice(0, 2).join(', '))}</small></span></button>`
       : `<button class="row${act}" role="option" aria-selected="${!!act}" data-act="pi" data-i="${i}"><span class="ficon">${ICON.filter}</span><span><strong>${esc(it.x.label)}</strong><small>Filter · ${esc(it.x.group)}</small></span></button>`);
-  }).join('') : '<div class="empty">No matches. Try a city like Houston, or a word like lunar.</div>';
+  }).join('') : '<div class="empty">No matches. Try a state, a city, or a word like lunar, GEO or robotics.</div>';
   $('#palList .act')?.scrollIntoView({ block: 'nearest' });
 }
 
@@ -402,7 +443,10 @@ document.addEventListener('click', (e) => {
     case 'closePal': closePal(); break;
     case 'pi': runItem(palItems()[+d.i]); break;
     case 'filters': set({ showF: !S.showF }); break;
-    case 'clearF': set({ f: emptyF() }); break;
+    case 'clearF': set({ f: emptyF(), text: '' }); break;
+    case 'clearText': set({ text: '' }); break;
+    case 'fold': S.fold.has(d.k) ? S.fold.delete(d.k) : S.fold.add(d.k); saveFold(); render(); break;
+    case 'foldAll': S.fold = new Set(S.fold.size === FIELDS.length ? [] : FIELDS.map((g) => g.key)); saveFold(); render(); break;
     case 'f': toggleF(d.k, d.v); break;
     case 'sel': if (el.classList.contains('mk')) markerClick(d.id, +d.i || 0); else selectCo(d.id, false); break;
     case 'goto': goTo(BY[S.sel].sites[0]); break;

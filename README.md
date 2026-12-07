@@ -1,12 +1,13 @@
 # Aerospace Atlas
 
-An open, interactive map of US aerospace and space companies. Zoom in to find where companies are, click a logo for the website and careers page, filter by market, orbit, mission, years active, size, stage, role and revenue, and compare two companies side by side.
+An open, interactive map of US aerospace and space organizations: companies, government agencies, universities and nonprofits. Zoom in to find where companies are, click a logo for the website and careers page, filter by type, state, market, orbit, mission, years active, size, stage, role and revenue, and compare two companies side by side.
 
 - Scroll to zoom, drag to move. Grouped logos split apart as you zoom in.
 - Click a logo once to see all of the company's sites, connected by lines. Double-click it to zoom in to that site.
 - Each site in the company card has a Maps link that opens it in Google Maps.
 - Light and dark mode: the sun/moon button. It starts from your system setting.
-- Ctrl K, Ctrl F or `/` (⌘K on Mac) to search companies, cities and sectors.
+- Ctrl K, Ctrl F or `/` (⌘K on Mac) to search. Search reads names, descriptions, cities, states (`Texas` or `TX`), and every filter value with its synonyms (`VLEO`, `GEO`, `geostationary`, `upstream`, `robotics`, `lunar`). Pick "Show all matches on the map" to keep the search as a filter.
+- Filter groups fold open and closed; the map remembers which ones you closed.
 - Share a company with a link: `…/#c=spacex`.
 
 ## Run it locally

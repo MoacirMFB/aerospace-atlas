@@ -55,7 +55,13 @@ kbd { font: 600 11px/1 Inter, sans-serif; color: var(--soft); border: 1px solid 
 .phead h2 { flex: 1; }
 .x { width: 36px; height: 36px; flex: none; display: flex; align-items: center; justify-content: center; border: 0; border-radius: 8px; background: transparent; color: var(--soft); cursor: pointer; }
 .group { padding-top: 14px; }
-.glabel { display: flex; justify-content: space-between; gap: 8px; margin-bottom: 8px; font-size: 12px; font-weight: 600; color: var(--muted); }
+.glabel { display: flex; justify-content: space-between; align-items: center; gap: 8px; width: 100%; margin-bottom: 8px; padding: 2px 0; border: 0; background: none; font-size: 12px; font-weight: 600; color: var(--muted); text-align: left; cursor: pointer; }
+.glabel > span:first-child { display: flex; align-items: center; gap: 6px; }
+.glabel:hover { color: var(--text); }
+.chev { transition: transform .15s ease; }
+.shut .chev { transform: rotate(-90deg); }
+.shut .glabel { margin-bottom: 0; }
+.gn { font-style: normal; min-width: 16px; height: 16px; padding: 0 5px; border-radius: 8px; background: var(--accent); color: var(--ink); font: 700 10px/16px Inter, sans-serif; text-align: center; }
 .glabel span + span { font-weight: 400; }
 .opts { display: flex; flex-wrap: wrap; gap: 6px; }
 

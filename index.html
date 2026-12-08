@@ -45,6 +45,17 @@
 <div class="chips" id="chips" hidden></div>
 <aside class="panel left" id="filters" hidden aria-label="Filters"></aside>
 <aside class="panel right" id="card" hidden></aside>
+<aside class="panel right list" id="list" hidden aria-label="Matching organizations">
+  <div class="phead"><h2 id="listN"></h2><button class="link" data-act="filters">Filters</button><button class="x hv" data-act="listShut" aria-label="Collapse the list"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button></div>
+  <div class="lctl">
+    <input id="lq" placeholder="Find in this list" aria-label="Find in this list" autocomplete="off" spellcheck="false">
+    <select id="lsort" aria-label="Sort the list">
+      <option value="az">Name A to Z</option><option value="za">Name Z to A</option><option value="new">Newest first</option><option value="old">Oldest first</option><option value="sites">Most locations</option><option value="big">Largest first</option><option value="state">By state</option>
+    </select>
+  </div>
+  <div class="lrows" id="lrows" role="list"></div>
+</aside>
+<button class="glass listtab hv" id="listTab" data-act="listShut" hidden aria-label="Show the list of matching organizations"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg><span id="listTabN"></span></button>
 
 <div class="corner">
   <div class="glass hint" id="hint">

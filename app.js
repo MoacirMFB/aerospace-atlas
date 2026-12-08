@@ -20,6 +20,7 @@ const ICON = {
   map: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2zM9 4v14M15 6v14"/></svg>',
   zoom: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5M11 8v6M8 11h6"/></svg>',
   links: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="5" cy="17" r="2.5"/><circle cx="19" cy="7" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="M7 15.5C10 9 13 7.5 16.6 7.4M7.4 17.6l8.1 1.2"/></svg>',
+  back: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg>',
   chev: '<svg class="chev" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>',
   filter: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg>',
 };
@@ -64,7 +65,7 @@ const BY = Object.fromEntries(CO.map((c) => [c.id, c]));
 const FACETS = FIELDS.flatMap((g) => g.options.map((o) => ({ key: g.key, group: g.label, label: o, n: CO.filter((c) => vals(c, g.key).includes(o)).length, hay: words([o, SYN[o] || '', g.key === 'states' ? ABBR[o] : ''].join(' ')) })));
 const emptyF = () => Object.fromEntries(FIELDS.map((g) => [g.key, []]));
 
-const S = { f: emptyF(), text: '', fold: new Set(JSON.parse(localStorage.getItem('fold') || '["states"]')), shade: localStorage.getItem('shade') || '', menu: false, sel: null, cmp: [], cmpOpen: false, pal: false, q: '', act: 0, showF: false, pop: null };
+const S = { f: emptyF(), text: '', listShut: localStorage.getItem('listShut') === '1', lsort: localStorage.getItem('lsort') || 'az', lq: '', fold: new Set(JSON.parse(localStorage.getItem('fold') || '["states"]')), shade: localStorage.getItem('shade') || '', menu: false, sel: null, cmp: [], cmpOpen: false, pal: false, q: '', act: 0, showF: false, pop: null };
 // With a state filter on, only the sites in those states are drawn.
 const siteOk = (s) => !S.f.states.length || S.f.states.includes(s.state);
 const passes = (c) => (!S.text || matches(c, S.text)) && FIELDS.every((g) => !S.f[g.key].length || S.f[g.key].some((v) => vals(c, g.key).includes(v)));
@@ -502,6 +503,36 @@ function runItem(it) {
 }
 
 // ---------- rendering ----------
+// ---------- results list: shown on the right whenever a filter or search is on ----------
+const SORTS = {
+  az: (a, b) => a.name.localeCompare(b.name), za: (a, b) => b.name.localeCompare(a.name),
+  new: (a, b) => b.founded - a.founded || a.name.localeCompare(b.name), old: (a, b) => a.founded - b.founded || a.name.localeCompare(b.name),
+  sites: (a, b) => b.sites.filter(siteOk).length - a.sites.filter(siteOk).length || a.name.localeCompare(b.name),
+  big: (a, b) => SIZE_RANK[b.size] - SIZE_RANK[a.size] || a.name.localeCompare(b.name),
+  state: (a, b) => stateOf(a).localeCompare(stateOf(b)) || a.name.localeCompare(b.name),
+};
+const stateOf = (c) => { const st = (c.sites.find(siteOk) || c.sites[0]).city.split(', ').pop(); return STATES[st] || st; };
+// the list's own box narrows by name or city as you type
+const inList = (c, q) => words(q).every((w) => c.pre.some((h) => h.startsWith(w)));
+let listKey = '';
+function renderList(active) {
+  const rows = (S.lq.trim() ? active.filter((c) => inList(c, S.lq)) : active).slice().sort(SORTS[S.lsort] || SORTS.az);
+  $('#listN').textContent = `${active.length} ${active.length === 1 ? 'organization' : 'organizations'}`;
+  const key = S.lsort + '|' + rows.map((c) => c.id).join();
+  if (key === listKey) return;
+  listKey = key;
+  let last = '';
+  $('#lrows').innerHTML = rows.length ? rows.map((c) => {
+    const s = c.sites.find(siteOk) || c.sites[0], st = stateOf(c);
+    const head = S.lsort === 'state' && st !== last ? `<div class="lhd">${esc(st)}</div>` : '';
+    last = st;
+    const n = c.sites.filter(siteOk).length;
+    return head + `<div class="lrow" role="listitem"><button class="lgo hv" data-act="lgo" data-id="${esc(c.id)}" aria-label="Show ${esc(c.name)} on the map">${tile(c, 32).replace('<img ', '<img loading="lazy" ')}<span><strong>${esc(c.name)}</strong><small>${esc(s.city)}${n > 1 ? ` · ${n} locations` : ''} · ${esc(c.markets[0])}</small></span></button>` +
+      `<a class="lweb hv" href="${esc(c.website)}" target="_blank" rel="noopener" title="Open ${esc(c.host)}" aria-label="Open the ${esc(c.name)} website">${ICON.ext}</a></div>`;
+  }).join('') : '<div class="empty">Nothing in this list matches.</div>';
+  $('#lrows').scrollTop = 0;
+}
+
 function render() {
   const active = CO.filter(passes);
   const nF = FIELDS.reduce((n, g) => n + S.f[g.key].length, 0) + (S.text ? 1 : 0);
@@ -531,6 +562,12 @@ function render() {
   }
 
   const sel = S.sel && BY[S.sel];
+  const listOn = nF > 0 && !S.pal;
+  if (!listOn && S.lq) { S.lq = ''; $('#lq').value = ''; }
+  $('#list').hidden = !listOn || S.listShut || !!sel;
+  $('#listTab').hidden = !listOn || !S.listShut || !!sel;
+  $('#listTabN').textContent = `${active.length} ${active.length === 1 ? 'result' : 'results'}`;
+  if (listOn && !S.listShut && !sel) renderList(active);
   $('#card').hidden = !sel;
   if (sel) {
     const other = S.cmp.find((id) => id !== sel.id);
@@ -538,6 +575,7 @@ function render() {
     const facts = [...(sel.type === 'Company' ? [['Size', SIZE_TXT[sel.size]], ['Revenue (est.)', sel.revenue], ['Stage', sel.stage]] : [['Type', sel.type], ['Size', SIZE_TXT[sel.size]]]), ['Role', sel.roles.join(', ')], ['Where they fly', sel.orbits.join(', ') || 'Not orbit-specific'], ['Mission', sel.missions.join(', ')]];
     $('#card').setAttribute('aria-label', sel.name);
     $('#card').innerHTML = `<div class="card">
+      ${listOn && !S.listShut ? `<button class="link back" data-act="closeSel">${ICON.back}Back to ${active.length} results</button>` : ''}
       <div class="chead">${tile(sel, 52)}<div><h2>${esc(sel.name)}</h2><div class="sub">${esc(sel.sites[0].city)} · ${yearsTxt(sel)}</div></div><button class="x hv" data-act="closeSel" aria-label="Close details" style="align-self:flex-start">${ICON.x}</button></div>
       <div class="desc">${esc(sel.description)}</div>
       <div class="quick"><button class="qbtn" data-act="goto">${ICON.zoom}Go to company</button>${sel.sites.length > 1 ? `<button class="qbtn" data-act="links">${ICON.links}All ${sel.sites.length} sites</button>` : ''}</div>
@@ -620,6 +658,8 @@ document.addEventListener('click', (e) => {
     case 'shade': setShade(d.k); break;
     case 'grp': groupPick(el._g); break;
     case 'closeSel': set({ sel: null }); break;
+    case 'lgo': selectCo(d.id, true); break;
+    case 'listShut': S.listShut = !S.listShut; localStorage.setItem('listShut', S.listShut ? '1' : ''); listKey = ''; render(); break;
     case 'site': goTo(BY[S.sel].sites[+d.i]); break;
     case 'cmp': toggleCmp(d.id); break;
     case 'openCmp': set({ cmpOpen: true }); break;
@@ -630,6 +670,9 @@ document.addEventListener('click', (e) => {
     case 'fit': map.fitBounds(US, { padding: 40 }); break;
   }
 });
+$('#lq').addEventListener('input', (e) => { S.lq = e.target.value; render(); });
+$('#lsort').value = S.lsort;
+$('#lsort').addEventListener('change', (e) => { S.lsort = e.target.value; localStorage.setItem('lsort', S.lsort); render(); });
 $('#q').addEventListener('input', (e) => { S.q = e.target.value; S.act = 0; renderPal(); });
 $('#palList').addEventListener('mousemove', (e) => {
   const i = +(e.target.closest('[data-i]')?.dataset.i ?? -1);

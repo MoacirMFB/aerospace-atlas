@@ -2,7 +2,7 @@
 const REPO = 'https://github.com/MoacirMFB/aerospace-atlas';
 const STYLE = 'https://tiles.openfreemap.org/styles/dark';
 const US = [[-125, 24], [-66.5, 49.5]];
-const MAX_Z = 16, CR = 40; // CR: logos closer than this many pixels share one group
+const MAX_Z = 16, CR = 40, FAN_Z = 11; // CR: logos closer than this many pixels share one group
 const TINT = ['#1D4ED8', '#B91C1C', '#047857', '#6D28D9', '#B45309', '#0E7490', '#BE185D', '#334155'];
 const SIZE_TXT = { Small: 'Small, under 200 staff', Medium: 'Medium, 200 to 2,000', Large: 'Large, 2,000+ staff' };
 const SIZE_RANK = { Small: 1, Medium: 2, Large: 3 };
@@ -176,6 +176,16 @@ function drawMarkers() {
     }
   }
   pts.sort((a, b) => (!!b.s.hq - !!a.s.hq) || (SIZE_RANK[b.c.size] - SIZE_RANK[a.c.size]));
+  // sites with no street address yet share their city's point; zoomed in, fan them out in a ring so each logo shows
+  if (map.getZoom() >= FAN_Z) {
+    const same = {};
+    for (const p of pts) (same[p.s.lat + ',' + p.s.lon] ??= []).push(p);
+    for (const ring of Object.values(same)) {
+      if (ring.length < 2) continue;
+      const r = Math.max(CR * 0.8, (ring.length * CR * 1.2) / (2 * Math.PI));
+      ring.forEach((p, i) => { const a = (2 * Math.PI * i) / ring.length - Math.PI / 2; p.x += r * Math.cos(a); p.y += r * Math.sin(a); });
+    }
+  }
   // ponytail: greedy O(n^2) grouping in screen space; fine for a few thousand sites, supercluster past that
   const groups = [];
   for (const p of pts) {
@@ -422,7 +432,7 @@ function showLinks(id) {
 const goTo = (s) => map.flyTo({ center: [s.lon, s.lat], zoom: 14 });
 // the map zooms on double-click by itself; keep that off when the double-click lands on a logo
 window.addEventListener('dblclick', (e) => { if (e.target.closest?.('.mk, .pop')) e.stopPropagation(); }, true);
-const mapsUrl = (c, s) => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(c.name + ', ' + s.city)}`;
+const mapsUrl = (c, s) => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(c.name + ', ' + (s.address ? s.address + ', ' : '') + s.city)}`;
 
 const saveFold = () => localStorage.setItem('fold', JSON.stringify([...S.fold]));
 function toggleF(key, v) {
@@ -440,6 +450,13 @@ function toggleCmp(id) {
 
 function groupPick(g) {
   const z = map.getZoom();
+  const at = g.items[0].s;
+  // all at one city point: zoom in far enough for the ring to open
+  if (z < FAN_Z && g.items.every((i) => i.s.lat === at.lat && i.s.lon === at.lon)) {
+    set({ pop: null });
+    map.flyTo({ center: [at.lon, at.lat], zoom: FAN_Z + 1 });
+    return;
+  }
   const xs = g.items.map((i) => i.x), ys = g.items.map((i) => i.y);
   const spread = Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys));
   // sites still touching at full zoom (same building, same campus) open a list instead
@@ -527,7 +544,7 @@ function render() {
       <div class="tags">${sel.markets.map((m) => `<span>${esc(m)}</span>`).join('')}</div>
       <dl class="facts">${facts.map(([k, v]) => `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>
       <div class="stitle">${sel.sites.length === 1 ? 'Location' : sel.sites.length + ' locations'}</div>
-      ${sel.sites.map((s, i) => `<div class="siterow"><button class="site hv" data-act="site" data-i="${i}" aria-label="Zoom to ${esc(s.city)}">${ICON.pin}<span>${esc(s.city)}</span><b>${s.hq ? 'HQ' : ''}</b></button><a class="gmaps hv" href="${esc(mapsUrl(sel, s))}" target="_blank" rel="noopener" aria-label="Open ${esc(sel.name)}, ${esc(s.city)} in Google Maps">${ICON.map}Maps</a></div>`).join('')}
+      ${sel.sites.map((s, i) => `<div class="siterow"><button class="site hv" data-act="site" data-i="${i}" aria-label="Zoom to ${esc(s.city)}">${ICON.pin}<span>${esc(s.city)}${s.address ? `<small>${esc(s.address)}</small>` : ''}</span><b>${s.hq ? 'HQ' : ''}</b></button><a class="gmaps hv" href="${esc(mapsUrl(sel, s))}" target="_blank" rel="noopener" aria-label="Open ${esc(sel.name)}, ${esc(s.city)} in Google Maps">${ICON.map}Maps</a></div>`).join('')}
       <div class="actions"><a class="cta" href="${esc(sel.website)}" target="_blank" rel="noopener">Website ${ICON.ext}</a><a class="cta primary" href="${esc(sel.careers)}" target="_blank" rel="noopener">Careers ${ICON.ext}</a></div>
       <button class="cmpbtn" data-act="cmp" data-id="${esc(sel.id)}">${ICON.cmp}${esc(cmpLabel)}</button></div>`;
   }

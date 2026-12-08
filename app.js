@@ -143,16 +143,24 @@ map.on('load', () => {
 map.on('move', drawMarkers);
 map.on('resize', drawMarkers);
 map.on('movestart', (e) => { if (e.originalEvent) $('#hint').hidden = true; });
-// A click on the map first closes what is open; with states colored, a click on a state filters by it.
+// A click on the map away from a logo closes what is open and filters by the state under it.
+// A plain click picks just that state (again clears it); Cmd-click on a Mac, Ctrl-click elsewhere, adds or removes one.
 let stateTimer;
 map.on('click', (e) => {
   if (e.originalEvent.target.closest('.mk, .pop')) return;
-  if (S.sel || S.pop) { set({ sel: null, pop: null }); return; }
-  const f = S.shade && map.getLayer('states-fill') && map.queryRenderedFeatures(e.point, { layers: ['states-fill'] })[0];
+  const add = e.originalEvent.metaKey || e.originalEvent.ctrlKey;
+  const f = map.getLayer('states-fill') && map.queryRenderedFeatures(e.point, { layers: ['states-fill'] })[0];
+  if (S.sel || S.pop) set({ sel: null, pop: null });
+  clearTimeout(stateTimer);
   // wait out a double-click, which zooms instead
-  if (f) stateTimer = setTimeout(() => toggleF('states', f.properties.name), 260);
+  if (f) stateTimer = setTimeout(() => pickState(f.properties.name, add), 260);
 });
 map.on('dblclick', () => clearTimeout(stateTimer));
+function pickState(name, add) {
+  const cur = S.f.states;
+  const next = add ? (cur.includes(name) ? cur.filter((x) => x !== name) : [...cur, name]) : cur.length === 1 && cur[0] === name ? [] : [name];
+  set({ f: { ...S.f, states: next }, pop: null });
+}
 
 function single(s, x, y, on, labels) {
   const c = s.c;
@@ -256,7 +264,7 @@ function updateArcs() {
 }
 
 // ---------- state colors ----------
-// State shapes: Census Bureau boundaries from the us-atlas package, fetched the first time a color mode is picked.
+// State shapes: Census Bureau boundaries from the us-atlas package, fetched once the map loads (clicks and colors both use them).
 const SHAPES_URL = 'https://unpkg.com/us-atlas@3.0.1/states-10m.json';
 const SHAPES_SRI = 'sha384-s0hsN5kwP4LMWbFcTPSZT8Ev6nktHrbEYdPQngLCYA33Qhjk2wtqH5yIEu06AXMY';
 const SHADES = [
@@ -270,8 +278,10 @@ const SHADES = [
 ];
 const COUNTS = ['orgs', 'sites', 'dense'];
 const RAMP = { dark: ['#3B2F6B', '#6E3E9E', '#B4518F', '#EE7D5B', '#FBD38D'], light: ['#F7CF8E', '#F1A262', '#E06C4E', '#B33F74', '#5B2A86'] };
+const PICKED = { dark: 'rgba(125, 178, 255, .35)', light: 'rgba(29, 95, 214, .22)' };
 const CAT = ['#4E79A7', '#F28E2B', '#E15759', '#76B7B2', '#59A14F', '#EDC948', '#B07AA1', '#FF9DA7', '#9C755F', '#BAB0AC', '#86BCB6'];
 const mapReady = new Promise((r) => (map.loaded() ? r() : map.once('load', r)));
+mapReady.then(() => loadShapes());
 let shapes = null; // state name -> area in square miles, once loaded
 const shadeMode = () => SHADES.find((m) => m.k === S.shade);
 
@@ -301,9 +311,9 @@ async function loadShapes() {
     shapes = Object.fromEntries(feats.map((f) => [f.properties.name, (f.geometry.type === 'Polygon' ? [f.geometry.coordinates] : f.geometry.coordinates).reduce((n, p) => n + polyArea(p), 0)]));
     map.addSource('states', { type: 'geojson', data: { type: 'FeatureCollection', features: feats }, promoteId: 'name' });
     const before = map.getStyle().layers.find((l) => l.type === 'symbol')?.id;
-    const hover = ['boolean', ['feature-state', 'hover'], false];
+    const hover = ['boolean', ['feature-state', 'hover'], false], on = ['boolean', ['feature-state', 'on'], false];
     map.addLayer({ id: 'states-fill', type: 'fill', source: 'states', paint: { 'fill-color': ['coalesce', ['feature-state', 'c'], 'rgba(0,0,0,0)'], 'fill-opacity': ['case', hover, 0.85, 0.6] } }, before);
-    map.addLayer({ id: 'states-line', type: 'line', source: 'states', paint: { 'line-width': 2, 'line-opacity': ['case', hover, 0.9, 0] } }, before);
+    map.addLayer({ id: 'states-line', type: 'line', source: 'states', paint: { 'line-width': 2, 'line-opacity': ['case', hover, 0.9, on, 0.7, 0] } }, before);
     recolor();
     paintStates();
   } catch (err) {
@@ -332,9 +342,14 @@ function paintStates() {
   const m = shadeMode();
   $('#shadeBtn').classList.toggle('on', !!m);
   $('#shade').hidden = !m;
-  if (map.getLayer('states-fill')) for (const id of ['states-fill', 'states-line']) map.setLayoutProperty(id, 'visibility', m ? 'visible' : 'none');
-  if (!m) { $('#tip').hidden = true; return; }
-  if (!shapes) { $('#shade').innerHTML = `<p class="sh-note">Loading state shapes…</p>`; loadShapes(); return; }
+  if (!shapes) { if (m) { $('#shade').innerHTML = `<p class="sh-note">Loading state shapes…</p>`; loadShapes(); } return; }
+  const picked = new Set(S.f.states);
+  if (!m) {
+    // no coloring: only the states in the State filter get a light tint and an outline
+    $('#tip').hidden = true;
+    for (const name of Object.keys(shapes)) map.setFeatureState({ source: 'states', id: name }, { c: picked.has(name) ? PICKED[theme()] : null, on: picked.has(name) });
+    return;
+  }
   stats = stateStats(m.k);
   const color = {}, head = `<div class="sh-head"><strong>${esc(m.title)}</strong><button class="x hv" data-act="shade" data-k="" aria-label="Stop coloring states">${ICON.x}</button></div>`;
   let body;
@@ -352,8 +367,8 @@ function paintStates() {
     for (const [name, t] of Object.entries(stats)) if (t.top) { color[name] = CAT[opts.indexOf(t.top[0]) % CAT.length]; n[t.top[0]] = (n[t.top[0]] || 0) + 1; }
     body = `<div class="sh-cats">${opts.filter((o) => n[o]).map((o) => `<span><i style="background:${CAT[opts.indexOf(o) % CAT.length]}"></i>${esc(o)}<small>${n[o]}</small></span>`).join('') || '<p class="sh-note">No matches.</p>'}</div>`;
   }
-  for (const name of Object.keys(stats)) map.setFeatureState({ source: 'states', id: name }, { c: color[name] || null });
-  $('#shade').innerHTML = head + body + `<p class="sh-note">Follows your filters. Click a state to filter by it.</p>`;
+  for (const name of Object.keys(stats)) map.setFeatureState({ source: 'states', id: name }, { c: color[name] || null, on: picked.has(name) });
+  $('#shade').innerHTML = head + body + `<p class="sh-note">Follows your filters. Click a state to filter by it, ${IS_MAC ? '⌘' : 'Ctrl'}-click to add more.</p>`;
 }
 
 let hovered = null;
@@ -365,10 +380,10 @@ function hoverState(name) {
 }
 map.on('mousemove', (e) => {
   const m = shadeMode(), tip = $('#tip');
-  const f = m && shapes && !e.originalEvent.target.closest('.mk, .pop') && map.queryRenderedFeatures(e.point, { layers: ['states-fill'] })[0];
+  const f = shapes && !e.originalEvent.target.closest('.mk, .pop') && map.queryRenderedFeatures(e.point, { layers: ['states-fill'] })[0];
   hoverState(f ? f.properties.name : null);
-  tip.hidden = !f;
-  if (!f) return;
+  tip.hidden = !f || !m;
+  if (!f || !m) return;
   const t = stats[f.properties.name];
   const line = m.k === 'dense' ? `${fmtN(t.dense)} per 10,000 sq mi · ${t.orgs} organizations`
     : COUNTS.includes(m.k) ? `${t.orgs} organizations · ${t.sites} locations`
@@ -517,7 +532,8 @@ const inList = (c, q) => words(q).every((w) => c.pre.some((h) => h.startsWith(w)
 let listKey = '';
 function renderList(active) {
   const rows = (S.lq.trim() ? active.filter((c) => inList(c, S.lq)) : active).slice().sort(SORTS[S.lsort] || SORTS.az);
-  $('#listN').textContent = `${active.length} ${active.length === 1 ? 'organization' : 'organizations'}`;
+  const sts = S.f.states, where = sts.length === 1 ? ` in ${sts[0]}` : sts.length === 2 ? ` in ${sts[0]} and ${sts[1]}` : sts.length ? ` in ${sts.length} states` : '';
+  $('#listN').textContent = `${active.length} ${active.length === 1 ? 'organization' : 'organizations'}${where}`;
   const key = S.lsort + '|' + rows.map((c) => c.id).join();
   if (key === listKey) return;
   listKey = key;

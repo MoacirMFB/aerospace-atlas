@@ -8,6 +8,7 @@ An open, interactive map of US aerospace and space organizations: companies, gov
 - Light and dark mode: the sun/moon button. It starts from your system setting.
 - Ctrl K, Ctrl F or `/` (⌘K on Mac) to search. Search reads names, descriptions, cities, states (`Texas` or `TX`), and every filter value with its synonyms (`VLEO`, `GEO`, `geostationary`, `upstream`, `robotics`, `lunar`). Pick "Show all matches on the map" to keep the search as a filter.
 - Filter groups fold open and closed; the map remembers which ones you closed.
+- Color states colors each state by how many organizations or locations it has, organizations per area, or the most common market, orbit, mission or type. The colors follow your filters, so you can filter to Launch and see launch companies by state. Hover a state for its numbers, and click it to filter by it. State shapes come from the [us-atlas](https://github.com/topojson/us-atlas) package (US Census Bureau boundaries) and load only when you turn coloring on.
 - Share a company with a link: `…/#c=spacex`.
 
 ## Run it locally

@@ -64,7 +64,7 @@ const BY = Object.fromEntries(CO.map((c) => [c.id, c]));
 const FACETS = FIELDS.flatMap((g) => g.options.map((o) => ({ key: g.key, group: g.label, label: o, n: CO.filter((c) => vals(c, g.key).includes(o)).length, hay: words([o, SYN[o] || '', g.key === 'states' ? ABBR[o] : ''].join(' ')) })));
 const emptyF = () => Object.fromEntries(FIELDS.map((g) => [g.key, []]));
 
-const S = { f: emptyF(), text: '', fold: new Set(JSON.parse(localStorage.getItem('fold') || '["states"]')), sel: null, cmp: [], cmpOpen: false, pal: false, q: '', act: 0, showF: false, pop: null };
+const S = { f: emptyF(), text: '', fold: new Set(JSON.parse(localStorage.getItem('fold') || '["states"]')), shade: localStorage.getItem('shade') || '', menu: false, sel: null, cmp: [], cmpOpen: false, pal: false, q: '', act: 0, showF: false, pop: null };
 // With a state filter on, only the sites in those states are drawn.
 const siteOk = (s) => !S.f.states.length || S.f.states.includes(s.state);
 const passes = (c) => (!S.text || matches(c, S.text)) && FIELDS.every((g) => !S.f[g.key].length || S.f[g.key].some((v) => vals(c, g.key).includes(v)));
@@ -120,6 +120,7 @@ function recolor() {
     else if (l.id.startsWith('boundary_country')) set('line-color', C.country);
     else if (l.type === 'line' && /^(highway|railway|road|aeroway)/.test(l.id)) set('line-color', C.road);
     else if (l.id === 'arcs') set('line-color', C.arc);
+    else if (l.id === 'states-line') set('line-color', C.text);
     else if (l.type === 'symbol' && l.paint && 'text-color' in l.paint) { set('text-color', C.text); set('text-halo-color', C.halo); set('text-halo-width', 1.2); }
   }
 }
@@ -128,6 +129,7 @@ function toggleTheme() {
   document.documentElement.dataset.theme = next;
   localStorage.setItem('theme', next);
   if (map.getLayer('arcs')) recolor();
+  paintStates();
 }
 
 map.on('load', () => {
@@ -140,9 +142,16 @@ map.on('load', () => {
 map.on('move', drawMarkers);
 map.on('resize', drawMarkers);
 map.on('movestart', (e) => { if (e.originalEvent) $('#hint').hidden = true; });
+// A click on the map first closes what is open; with states colored, a click on a state filters by it.
+let stateTimer;
 map.on('click', (e) => {
-  if (!e.originalEvent.target.closest('.mk, .pop') && (S.sel || S.pop)) set({ sel: null, pop: null });
+  if (e.originalEvent.target.closest('.mk, .pop')) return;
+  if (S.sel || S.pop) { set({ sel: null, pop: null }); return; }
+  const f = S.shade && map.getLayer('states-fill') && map.queryRenderedFeatures(e.point, { layers: ['states-fill'] })[0];
+  // wait out a double-click, which zooms instead
+  if (f) stateTimer = setTimeout(() => toggleF('states', f.properties.name), 260);
 });
+map.on('dblclick', () => clearTimeout(stateTimer));
 
 function single(s, x, y, on, labels) {
   const c = s.c;
@@ -233,6 +242,134 @@ function updateArcs() {
     }
   }
   src.setData({ type: 'FeatureCollection', features });
+}
+
+// ---------- state colors ----------
+// State shapes: Census Bureau boundaries from the us-atlas package, fetched the first time a color mode is picked.
+const SHAPES_URL = 'https://unpkg.com/us-atlas@3.0.1/states-10m.json';
+const SHAPES_SRI = 'sha384-s0hsN5kwP4LMWbFcTPSZT8Ev6nktHrbEYdPQngLCYA33Qhjk2wtqH5yIEu06AXMY';
+const SHADES = [
+  { k: 'orgs', label: 'Organizations', note: 'with a site in the state', title: 'Organizations per state' },
+  { k: 'sites', label: 'Locations', note: 'every site counts', title: 'Locations per state' },
+  { k: 'dense', label: 'Organizations per area', note: 'per 10,000 square miles', title: 'Organizations per 10,000 sq mi' },
+  { k: 'markets', label: 'Market', title: 'Most common market' },
+  { k: 'orbits', label: 'Where they fly', title: 'Where most of them fly' },
+  { k: 'missions', label: 'Mission', title: 'Most common mission' },
+  { k: 'type', label: 'Type', title: 'Most common type' },
+];
+const COUNTS = ['orgs', 'sites', 'dense'];
+const RAMP = { dark: ['#3B2F6B', '#6E3E9E', '#B4518F', '#EE7D5B', '#FBD38D'], light: ['#F7CF8E', '#F1A262', '#E06C4E', '#B33F74', '#5B2A86'] };
+const CAT = ['#4E79A7', '#F28E2B', '#E15759', '#76B7B2', '#59A14F', '#EDC948', '#B07AA1', '#FF9DA7', '#9C755F', '#BAB0AC', '#86BCB6'];
+const mapReady = new Promise((r) => (map.loaded() ? r() : map.once('load', r)));
+let shapes = null; // state name -> area in square miles, once loaded
+const shadeMode = () => SHADES.find((m) => m.k === S.shade);
+
+// TopoJSON stores shared borders once as delta-coded arcs; this rebuilds plain GeoJSON polygons.
+function decodeStates(t) {
+  const [sx, sy] = t.transform.scale, [tx, ty] = t.transform.translate;
+  // the Aleutians cross 180°; shift them west so Alaska stays in one piece
+  const arcs = t.arcs.map((a) => { let x = 0, y = 0; return a.map(([dx, dy]) => { const lon = (x += dx) * sx + tx; return [lon > 0 ? lon - 360 : lon, (y += dy) * sy + ty]; }); });
+  const ring = (r) => r.flatMap((i, j) => { const a = i < 0 ? arcs[~i].slice().reverse() : arcs[i]; return j ? a.slice(1) : a; });
+  return t.objects.states.geometries.filter((g) => ABBR[g.properties.name]).map((g) => ({
+    type: 'Feature', properties: { name: g.properties.name },
+    geometry: { type: g.type, coordinates: g.type === 'Polygon' ? g.arcs.map(ring) : g.arcs.map((p) => p.map(ring)) },
+  }));
+}
+// Area on a sphere, in square miles (outer rings minus holes).
+const RAD = Math.PI / 180, R_MI = 3958.76;
+const ringArea = (r) => { let s = 0; for (let i = 1; i < r.length; i++) s += (r[i][0] - r[i - 1][0]) * RAD * (2 + Math.sin(r[i - 1][1] * RAD) + Math.sin(r[i][1] * RAD)); return Math.abs(s * R_MI * R_MI / 2); };
+const polyArea = (p) => p.reduce((n, r, i) => n + (i ? -1 : 1) * ringArea(r), 0);
+
+let loading = false;
+async function loadShapes() {
+  if (loading) return;
+  loading = true;
+  try {
+    const feats = decodeStates(await (await fetch(SHAPES_URL, { integrity: SHAPES_SRI })).json());
+    await mapReady;
+    shapes = Object.fromEntries(feats.map((f) => [f.properties.name, (f.geometry.type === 'Polygon' ? [f.geometry.coordinates] : f.geometry.coordinates).reduce((n, p) => n + polyArea(p), 0)]));
+    map.addSource('states', { type: 'geojson', data: { type: 'FeatureCollection', features: feats }, promoteId: 'name' });
+    const before = map.getStyle().layers.find((l) => l.type === 'symbol')?.id;
+    const hover = ['boolean', ['feature-state', 'hover'], false];
+    map.addLayer({ id: 'states-fill', type: 'fill', source: 'states', paint: { 'fill-color': ['coalesce', ['feature-state', 'c'], 'rgba(0,0,0,0)'], 'fill-opacity': ['case', hover, 0.85, 0.6] } }, before);
+    map.addLayer({ id: 'states-line', type: 'line', source: 'states', paint: { 'line-width': 2, 'line-opacity': ['case', hover, 0.9, 0] } }, before);
+    recolor();
+    paintStates();
+  } catch (err) {
+    console.warn('State shapes did not load', err);
+    $('#shade').innerHTML = '<p class="sh-note">State shapes did not load. Check your connection and pick the mode again.</p>';
+    loading = false;
+  }
+}
+
+// Counts follow the filters: only organizations that pass them, and only their sites in the filtered states.
+function stateStats(key) {
+  const st = Object.fromEntries(Object.keys(shapes).map((n) => [n, { orgs: 0, sites: 0, tally: {} }]));
+  for (const c of CO) {
+    if (!passes(c)) continue;
+    const here = new Set();
+    for (const s of c.sites) if (st[s.state] && siteOk(s)) { st[s.state].sites++; here.add(s.state); }
+    for (const n of here) { st[n].orgs++; if (!COUNTS.includes(key)) for (const v of vals(c, key)) st[n].tally[v] = (st[n].tally[v] || 0) + 1; }
+  }
+  for (const [n, t] of Object.entries(st)) { t.dense = (t.orgs / shapes[n]) * 1e4; t.top = Object.entries(t.tally).sort((a, b) => b[1] - a[1])[0]; }
+  return st;
+}
+const fmtN = (x) => (x >= 10 ? Math.round(x).toLocaleString() : String(+x.toPrecision(2)));
+let stats = {};
+
+function paintStates() {
+  const m = shadeMode();
+  $('#shadeBtn').classList.toggle('on', !!m);
+  $('#shade').hidden = !m;
+  if (map.getLayer('states-fill')) for (const id of ['states-fill', 'states-line']) map.setLayoutProperty(id, 'visibility', m ? 'visible' : 'none');
+  if (!m) { $('#tip').hidden = true; return; }
+  if (!shapes) { $('#shade').innerHTML = `<p class="sh-note">Loading state shapes…</p>`; loadShapes(); return; }
+  stats = stateStats(m.k);
+  const color = {}, head = `<div class="sh-head"><strong>${esc(m.title)}</strong><button class="x hv" data-act="shade" data-k="" aria-label="Stop coloring states">${ICON.x}</button></div>`;
+  let body;
+  if (COUNTS.includes(m.k)) {
+    // ponytail: quantile classes so a few big states don't wash out the rest; fixed bins if people want to compare across filters
+    const xs = Object.values(stats).map((t) => t[m.k]).filter((x) => x > 0).sort((a, b) => a - b);
+    const br = [...new Set([0, 1, 2, 3, 4].map((i) => xs[Math.floor((i * xs.length) / 5)]))].filter((x) => x != null);
+    const int = m.k !== 'dense', hi = (i) => (int ? br[i + 1] - 1 : br[i + 1]);
+    const range = (i) => (!int ? (i ? fmtN(br[i]) + '+' : br.length > 1 ? 'under ' + fmtN(br[1]) : fmtN(br[0]) + '+') : i === br.length - 1 ? fmtN(br[i]) + '+' : hi(i) === br[i] ? fmtN(br[i]) : `${fmtN(br[i])}–${fmtN(hi(i))}`);
+    const ramp = RAMP[theme()], pick = (i) => ramp[br.length === 1 ? 4 : Math.round((i * 4) / (br.length - 1))];
+    for (const [n, t] of Object.entries(stats)) if (t[m.k] > 0) color[n] = pick(br.filter((b) => t[m.k] >= b).length - 1);
+    body = br.length ? `<div class="sh-ramp">${br.map((b, i) => `<span><i style="background:${pick(i)}"></i>${range(i)}</span>`).join('')}</div>` : '<p class="sh-note">No matches.</p>';
+  } else {
+    const opts = FIELDS.find((g) => g.key === m.k).options, n = {};
+    for (const [name, t] of Object.entries(stats)) if (t.top) { color[name] = CAT[opts.indexOf(t.top[0]) % CAT.length]; n[t.top[0]] = (n[t.top[0]] || 0) + 1; }
+    body = `<div class="sh-cats">${opts.filter((o) => n[o]).map((o) => `<span><i style="background:${CAT[opts.indexOf(o) % CAT.length]}"></i>${esc(o)}<small>${n[o]}</small></span>`).join('') || '<p class="sh-note">No matches.</p>'}</div>`;
+  }
+  for (const name of Object.keys(stats)) map.setFeatureState({ source: 'states', id: name }, { c: color[name] || null });
+  $('#shade').innerHTML = head + body + `<p class="sh-note">Follows your filters. Click a state to filter by it.</p>`;
+}
+
+let hovered = null;
+function hoverState(name) {
+  if (hovered === name) return;
+  if (hovered) map.setFeatureState({ source: 'states', id: hovered }, { hover: false });
+  hovered = name;
+  if (name) map.setFeatureState({ source: 'states', id: name }, { hover: true });
+}
+map.on('mousemove', (e) => {
+  const m = shadeMode(), tip = $('#tip');
+  const f = m && shapes && !e.originalEvent.target.closest('.mk, .pop') && map.queryRenderedFeatures(e.point, { layers: ['states-fill'] })[0];
+  hoverState(f ? f.properties.name : null);
+  tip.hidden = !f;
+  if (!f) return;
+  const t = stats[f.properties.name];
+  const line = m.k === 'dense' ? `${fmtN(t.dense)} per 10,000 sq mi · ${t.orgs} organizations`
+    : COUNTS.includes(m.k) ? `${t.orgs} organizations · ${t.sites} locations`
+    : t.top ? `${esc(t.top[0])}: ${t.top[1]} of ${t.orgs} organizations` : 'No matches';
+  tip.innerHTML = `<strong>${esc(f.properties.name)}</strong><span>${line}</span>`;
+  tip.style.transform = `translate(${e.point.x + 14}px, ${e.point.y + 14}px)`;
+});
+map.getContainer().addEventListener('mouseleave', () => { $('#tip').hidden = true; if (shapes) hoverState(null); });
+
+function setShade(k) {
+  localStorage.setItem('shade', k);
+  set({ shade: k, menu: false });
 }
 
 const sidePad = () => (innerWidth > 760 ? { top: 90, bottom: 90, left: 60, right: 420 } : 40);
@@ -352,7 +489,7 @@ function render() {
   const active = CO.filter(passes);
   const nF = FIELDS.reduce((n, g) => n + S.f[g.key].length, 0) + (S.text ? 1 : 0);
   const sites = active.reduce((n, c) => n + c.sites.filter(siteOk).length, 0);
-  $('#count').textContent = (active.length === CO.length ? `${CO.length} organizations` : `${active.length} of ${CO.length} organizations`) + ` · ${sites} locations`;
+  $('#count').textContent = (active.length === CO.length ? `${CO.length} organizations` : `${active.length} of ${CO.length} organizations`) + ` · ${sites} location${sites === 1 ? '' : 's'}`;
   $('#nF').hidden = !nF;
   $('#nF').textContent = nF;
   $('#filtersBtn').setAttribute('aria-expanded', S.showF);
@@ -416,6 +553,15 @@ function render() {
 
   $('#palette').hidden = !S.pal;
   if (S.pal) renderPal();
+
+  $('#shadeBtn').setAttribute('aria-expanded', S.menu);
+  $('#shadeMenu').hidden = !S.menu;
+  if (S.menu) {
+    const row = (m) => `<button class="mrow hv" role="menuitemradio" aria-checked="${S.shade === m.k}" data-act="shade" data-k="${m.k}"><i class="rad"></i><span>${esc(m.label)}${m.note ? `<small>${esc(m.note)}</small>` : ''}</span></button>`;
+    $('#shadeMenu').innerHTML = `<div class="mh">How many</div>${SHADES.filter((m) => COUNTS.includes(m.k)).map(row).join('')}<div class="mh">Most common</div>${SHADES.filter((m) => !COUNTS.includes(m.k)).map(row).join('')}` +
+      `<button class="mrow hv" role="menuitemradio" aria-checked="${!S.shade}" data-act="shade" data-k=""><i class="rad"></i><span>No color</span></button>`;
+  }
+  paintStates();
 }
 
 function renderPal() {
@@ -435,6 +581,7 @@ function renderPal() {
 
 // ---------- input ----------
 document.addEventListener('click', (e) => {
+  if (S.menu && !e.target.closest('.shadewrap')) set({ menu: false });
   const el = e.target.closest('[data-act]');
   if (!el) return;
   const d = el.dataset;
@@ -452,6 +599,8 @@ document.addEventListener('click', (e) => {
     case 'goto': goTo(BY[S.sel].sites[0]); break;
     case 'links': showLinks(S.sel); break;
     case 'theme': toggleTheme(); break;
+    case 'shadeMenu': set({ menu: !S.menu }); break;
+    case 'shade': setShade(d.k); break;
     case 'grp': groupPick(el._g); break;
     case 'closeSel': set({ sel: null }); break;
     case 'site': goTo(BY[S.sel].sites[+d.i]); break;
@@ -480,7 +629,8 @@ document.addEventListener('keydown', (e) => {
     return;
   }
   if (k === 'escape') {
-    if (S.cmpOpen) set({ cmpOpen: false });
+    if (S.menu) set({ menu: false });
+    else if (S.cmpOpen) set({ cmpOpen: false });
     else if (S.pop) set({ pop: null });
     else if (S.showF) set({ showF: false });
     else if (S.sel) set({ sel: null });

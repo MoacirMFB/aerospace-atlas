@@ -2,6 +2,8 @@
 
 An open, interactive map of US aerospace and space organizations: companies, government agencies, universities and nonprofits. Zoom in to find where companies are, click a logo for the website and careers page, filter by type, state, market, orbit, mission, years active, size, stage, role and revenue, and compare two companies side by side.
 
+**Open the map: https://moacirmfb.github.io/aerospace-atlas/**
+
 - Scroll to zoom, drag to move. Grouped logos split apart as you zoom in.
 - Click a logo once to see all of the company's sites, connected by lines. Double-click it to zoom in to that site.
 - Each site in the company card has a Maps link that opens it in Google Maps.
@@ -54,7 +56,7 @@ node scripts/validate.mjs
 
 ## Publish on GitHub Pages
 
-Push to GitHub, then in the repository go to Settings, Pages, and choose "Deploy from a branch", branch `main`, folder `/ (root)`.
+The live site is served by GitHub Pages from branch `main`, folder `/ (root)`. Every push to `main` updates it within a minute or two. To host your own copy, fork the repository, then go to Settings, Pages, and choose "Deploy from a branch", branch `main`, folder `/ (root)`.
 
 ## Credits and notes
 

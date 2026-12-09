@@ -17,12 +17,12 @@ for (const [i, c] of companies.entries()) {
   if (ids.has(c.id)) err(`duplicate id "${c.id}"`);
   ids.add(c.id);
   if ((c.short || '').length > 3) err('"short" is at most 3 characters');
-  if (!Number.isInteger(c.founded) || c.founded < 1600 || c.founded > new Date().getFullYear()) err('"founded" must be a year');
+  if (c.founded != null && (!Number.isInteger(c.founded) || c.founded < 1600 || c.founded > new Date().getFullYear())) err('"founded" must be a year');
   for (const k of ['website', 'careers', 'logo']) {
     if (c[k] != null && !/^(https:\/\/|logos\/)/.test(c[k])) err(`"${k}" must start with https:// (or logos/ for a logo)`);
   }
   for (const f of fields) {
-    if (f.derived) continue;
+    if (f.derived || (f.key === 'stage' && c.stage == null)) continue;
     const v = c[f.key];
     const list = Array.isArray(v) ? v : [v];
     if (!Array.isArray(v) && typeof v !== 'string') { err(`"${f.key}" is required`); continue; }

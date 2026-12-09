@@ -6,7 +6,8 @@ const MAX_Z = 16, CR = 40, FAN_Z = 11; // CR: logos closer than this many pixels
 const TINT = ['#1D4ED8', '#B91C1C', '#047857', '#6D28D9', '#B45309', '#0E7490', '#BE185D', '#334155'];
 const SIZE_TXT = { Small: 'Small, under 200 staff', Medium: 'Medium, 200 to 2,000', Large: 'Large, 2,000+ staff' };
 const SIZE_RANK = { Small: 1, Medium: 2, Large: 3 };
-const yearsTxt = (c) => `Founded ${c.founded} · ${c.years} ${c.years === 1 ? 'year' : 'years'}`;
+// ponytail: companies found through federal awards may have no founding year; they skip the age filter
+const yearsTxt = (c) => (c.founded ? `Founded ${c.founded} · ${c.years} ${c.years === 1 ? 'year' : 'years'}` : 'Founding year unknown');
 const IS_MAC = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
 
 const $ = (s) => document.querySelector(s);
@@ -47,8 +48,8 @@ const matches = (c, q) => { const ws = words(q); return ws.length > 0 && ws.ever
 const [FIELDS, CO] = await Promise.all(['data/fields.json', 'data/companies.json'].map((u) => fetch(u).then((r) => r.json())));
 CO.forEach((c, i) => {
   c.color = TINT[i % TINT.length];
-  c.years = new Date().getFullYear() - c.founded;
-  c.age = c.years < 5 ? 'Under 5' : c.years < 10 ? '5 to 10' : c.years < 25 ? '10 to 25' : c.years < 50 ? '25 to 50' : 'Over 50';
+  c.years = c.founded ? new Date().getFullYear() - c.founded : null;
+  c.age = c.years == null ? null : c.years < 5 ? 'Under 5' : c.years < 10 ? '5 to 10' : c.years < 25 ? '10 to 25' : c.years < 50 ? '25 to 50' : 'Over 50';
   c.host = new URL(c.website).hostname.replace(/^www\./, '');
   c.sites.sort((a, b) => (b.hq ? 1 : 0) - (a.hq ? 1 : 0));
   c.sites.forEach((s, j) => { s.c = c; s.i = j; s.state = STATES[s.city.split(', ').pop()] || ''; });
@@ -501,7 +502,7 @@ function palItems() {
   const q = S.q.trim().toLowerCase();
   if (!q) {
     return [
-      ...CO.slice().sort((a, b) => b.founded - a.founded).slice(0, 5).map((c) => ({ type: 'co', c })),
+      ...CO.slice().sort((a, b) => (b.founded || 0) - (a.founded || 0)).slice(0, 5).map((c) => ({ type: 'co', c })),
       ...['Lunar surface', 'VLEO', 'Startup'].map((l) => FACETS.find((x) => x.label === l)).filter(Boolean).map((x) => ({ type: 'facet', x })),
     ];
   }
@@ -525,7 +526,7 @@ function runItem(it) {
 // ---------- results list: shown on the right whenever a filter or search is on ----------
 const SORTS = {
   az: (a, b) => a.name.localeCompare(b.name), za: (a, b) => b.name.localeCompare(a.name),
-  new: (a, b) => b.founded - a.founded || a.name.localeCompare(b.name), old: (a, b) => a.founded - b.founded || a.name.localeCompare(b.name),
+  new: (a, b) => (b.founded || 0) - (a.founded || 0) || a.name.localeCompare(b.name), old: (a, b) => (a.founded || 9999) - (b.founded || 9999) || a.name.localeCompare(b.name),
   sites: (a, b) => b.sites.filter(siteOk).length - a.sites.filter(siteOk).length || a.name.localeCompare(b.name),
   big: (a, b) => SIZE_RANK[b.size] - SIZE_RANK[a.size] || a.name.localeCompare(b.name),
   state: (a, b) => stateOf(a).localeCompare(stateOf(b)) || a.name.localeCompare(b.name),
@@ -592,7 +593,7 @@ function render() {
   if (sel) {
     const other = S.cmp.find((id) => id !== sel.id);
     const cmpLabel = S.cmp.includes(sel.id) ? 'Remove from compare' : other ? `Compare with ${BY[other].name}` : 'Add to compare';
-    const facts = [...(sel.type === 'Company' ? [['Size', SIZE_TXT[sel.size]], ['Revenue (est.)', sel.revenue], ['Stage', sel.stage]] : [['Type', sel.type], ['Size', SIZE_TXT[sel.size]]]), ['Role', sel.roles.join(', ')], ['Where they fly', sel.orbits.join(', ') || 'Not orbit-specific'], ['Mission', sel.missions.join(', ')]];
+    const facts = [...(sel.type === 'Company' ? [['Size', SIZE_TXT[sel.size]], ['Revenue (est.)', sel.revenue], ...(sel.stage ? [['Stage', sel.stage]] : [])] : [['Type', sel.type], ['Size', SIZE_TXT[sel.size]]]), ['Role', sel.roles.join(', ')], ['Where they fly', sel.orbits.join(', ') || 'Not orbit-specific'], ['Mission', sel.missions.join(', ')]];
     $('#card').setAttribute('aria-label', sel.name);
     $('#card').innerHTML = `<div class="card">
       ${listOn && !S.listShut ? `<button class="link back" data-act="closeSel">${ICON.back}Back to ${active.length} results</button>` : ''}
@@ -618,7 +619,7 @@ function render() {
   }
   $('#compare').hidden = !(S.cmpOpen && b);
   if (S.cmpOpen && b) {
-    const rows = [['Type', (c) => c.type], ['Founded', (c) => String(c.founded)], ['Years active', (c) => String(c.years)], ['Headquarters', (c) => c.sites[0].city], ['Locations', (c) => String(c.sites.length)], ['Size', (c) => SIZE_TXT[c.size]], ['Revenue (est.)', (c) => c.revenue], ['Stage', (c) => c.stage], ['Role', (c) => c.roles.join(', ')], ['Market', (c) => c.markets.join(', ')], ['Where they fly', (c) => c.orbits.join(', ') || 'Not orbit-specific'], ['Mission', (c) => c.missions.join(', ')], ['Industry', (c) => c.industry.join(', ')]];
+    const rows = [['Type', (c) => c.type], ['Founded', (c) => String(c.founded || 'Unknown')], ['Years active', (c) => (c.years == null ? 'Unknown' : String(c.years))], ['Headquarters', (c) => c.sites[0].city], ['Locations', (c) => String(c.sites.length)], ['Size', (c) => SIZE_TXT[c.size]], ['Revenue (est.)', (c) => c.revenue], ['Stage', (c) => c.stage || 'Unknown'], ['Role', (c) => c.roles.join(', ')], ['Market', (c) => c.markets.join(', ')], ['Where they fly', (c) => c.orbits.join(', ') || 'Not orbit-specific'], ['Mission', (c) => c.missions.join(', ')], ['Industry', (c) => c.industry.join(', ')]];
     const who = (c) => `<div class="who">${tile(c, 56)}<div><strong>${esc(c.name)}</strong><div class="sub">${esc(c.sites[0].city)} · ${yearsTxt(c)}</div></div></div>`;
     const links = (c) => `<div class="links"><a class="cta" href="${esc(c.website)}" target="_blank" rel="noopener">Website</a><a class="cta primary" href="${esc(c.careers)}" target="_blank" rel="noopener">Careers</a></div>`;
     $('#compare').innerHTML = `<div class="dialog cmp" role="dialog" aria-modal="true" aria-label="Compare companies" data-act="noop">

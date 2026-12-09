@@ -1,5 +1,5 @@
 [
-  {"key": "type", "label": "Type", "options": ["Company", "Government", "Academia", "Nonprofit"]},
+  {"key": "type", "label": "Type", "options": ["Company", "Government", "Academia", "Research lab", "Nonprofit"]},
   {"key": "markets", "label": "Market", "options": ["Launch", "Spacecraft", "Earth observation", "Telecom", "Human spaceflight", "In-space services", "Propulsion & parts", "Ground & software", "Aviation", "Defense", "Advisory"]},
   {"key": "orbits", "label": "Where they fly", "options": ["Airspace", "Suborbital", "VLEO", "LEO", "MEO", "GEO", "Cislunar", "Lunar surface", "Deep space"]},
   {"key": "missions", "label": "Mission", "options": ["Commercial", "Military", "Science"]},

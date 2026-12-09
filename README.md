@@ -46,6 +46,7 @@ All data is in [`data/companies.json`](data/companies.json), one company per lin
 - Years active is computed from `founded`; do not add it.
 - `address` (optional): the street line of a site, such as `"1002 Explorer Blvd NW"`. It shows under the city and makes the Google Maps link point at the building. Add one whenever you know it: sites without one sit on their city's point and fan out in a ring when you zoom in.
 - `lat`/`lon`: leave them out and run `node scripts/geocode.mjs` to fill them in from OpenStreetMap, using the address when there is one. Check the result: a city name can match the wrong place.
+- `type`: `Research lab` is for a university lab, group or center. Give it `"parent"`, the id of its university, and the lab's card links back to the university while the university's card lists its labs.
 - `logo` (optional): a file in `logos/`, such as `"logos/acme-space.svg"`. Without it, the map uses the company's website icon, then its initials.
 
 Check your change before opening a pull request (the same check runs on every pull request):

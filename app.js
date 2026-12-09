@@ -35,7 +35,7 @@ const SYN = {
   Defense: 'military missile missiles weapons hypersonic national security', Advisory: 'consulting consultant research policy analysis',
   Airspace: 'atmosphere stratosphere', VLEO: 'very low earth orbit', LEO: 'low earth orbit', MEO: 'medium earth orbit gps navigation', GEO: 'geostationary geosynchronous',
   Cislunar: 'moon lunar orbit', 'Lunar surface': 'moon lunar lander rover', 'Deep space': 'mars asteroid planetary interplanetary', Suborbital: 'sounding rocket',
-  Government: 'agency federal gov government military', Academia: 'university college school academic lab', Nonprofit: 'non-profit association society foundation',
+  Government: 'agency federal gov government military', Academia: 'university college school academic', 'Research lab': 'university lab laboratory research group academic', Nonprofit: 'non-profit association society foundation',
   'Prime contractor': 'prime contractor', 'Advisor / research': 'advisor consultant research lab',
 };
 const words = (t) => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').split(/[^a-z0-9&+]+/).filter(Boolean);
@@ -62,6 +62,10 @@ CO.forEach((c) => {
   c.hay = [...new Set(words([c.name, c.description, c.host, ...v, ...v.map((x) => SYN[x] || ''), ...c.sites.map((s) => s.city), ...c.states.map((x) => ABBR[x])].join(' ')))];
 });
 const BY = Object.fromEntries(CO.map((c) => [c.id, c]));
+// A research lab can name its university as "parent"; the university's card lists its labs.
+const LABS = {};
+for (const c of CO) if (c.parent) (LABS[c.parent] ??= []).push(c);
+for (const l of Object.values(LABS)) l.sort((a, b) => a.name.localeCompare(b.name));
 const FACETS = FIELDS.flatMap((g) => g.options.map((o) => ({ key: g.key, group: g.label, label: o, n: CO.filter((c) => vals(c, g.key).includes(o)).length, hay: words([o, SYN[o] || '', g.key === 'states' ? ABBR[o] : ''].join(' ')) })));
 const emptyF = () => Object.fromEntries(FIELDS.map((g) => [g.key, []]));
 
@@ -593,12 +597,14 @@ function render() {
     $('#card').innerHTML = `<div class="card">
       ${listOn && !S.listShut ? `<button class="link back" data-act="closeSel">${ICON.back}Back to ${active.length} results</button>` : ''}
       <div class="chead">${tile(sel, 52)}<div><h2>${esc(sel.name)}</h2><div class="sub">${esc(sel.sites[0].city)} · ${yearsTxt(sel)}</div></div><button class="x hv" data-act="closeSel" aria-label="Close details" style="align-self:flex-start">${ICON.x}</button></div>
+      ${sel.parent ? `<div class="partof">Part of <button class="link" data-act="lgo" data-id="${esc(sel.parent)}">${esc(BY[sel.parent].name)}</button></div>` : ''}
       <div class="desc">${esc(sel.description)}</div>
       <div class="quick"><button class="qbtn" data-act="goto">${ICON.zoom}Go to company</button>${sel.sites.length > 1 ? `<button class="qbtn" data-act="links">${ICON.links}All ${sel.sites.length} sites</button>` : ''}</div>
       <div class="tags">${sel.markets.map((m) => `<span>${esc(m)}</span>`).join('')}</div>
       <dl class="facts">${facts.map(([k, v]) => `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>
       <div class="stitle">${sel.sites.length === 1 ? 'Location' : sel.sites.length + ' locations'}</div>
       ${sel.sites.map((s, i) => `<div class="siterow"><button class="site hv" data-act="site" data-i="${i}" aria-label="Zoom to ${esc(s.city)}">${ICON.pin}<span>${esc(s.city)}${s.address ? `<small>${esc(s.address)}</small>` : ''}</span><b>${s.hq ? 'HQ' : ''}</b></button><a class="gmaps hv" href="${esc(mapsUrl(sel, s))}" target="_blank" rel="noopener" aria-label="Open ${esc(sel.name)}, ${esc(s.city)} in Google Maps">${ICON.map}Maps</a></div>`).join('')}
+      ${LABS[sel.id] ? `<div class="stitle">${LABS[sel.id].length} research ${LABS[sel.id].length === 1 ? 'lab' : 'labs'}</div>${LABS[sel.id].map((l) => `<button class="lgo hv" data-act="lgo" data-id="${esc(l.id)}" aria-label="Show ${esc(l.name)}">${tile(l, 28)}<span><strong>${esc(l.name)}</strong><small>${esc(l.markets.join(', '))}</small></span></button>`).join('')}` : ''}
       <div class="actions"><a class="cta" href="${esc(sel.website)}" target="_blank" rel="noopener">Website ${ICON.ext}</a><a class="cta primary" href="${esc(sel.careers)}" target="_blank" rel="noopener">Careers ${ICON.ext}</a></div>
       <button class="cmpbtn" data-act="cmp" data-id="${esc(sel.id)}">${ICON.cmp}${esc(cmpLabel)}</button></div>`;
   }

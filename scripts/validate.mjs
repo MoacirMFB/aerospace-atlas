@@ -28,6 +28,7 @@ for (const [i, c] of companies.entries()) {
     if (!Array.isArray(v) && typeof v !== 'string') { err(`"${f.key}" is required`); continue; }
     for (const x of list) if (!f.options.includes(x)) err(`"${f.key}" has unknown value "${x}" (allowed: ${f.options.join(', ')})`);
   }
+  if (c.parent != null && !companies.some((p) => p.id === c.parent)) err(`"parent" names no organization "${c.parent}"`);
   if (!Array.isArray(c.sites) || !c.sites.length) { err('needs at least one site'); continue; }
   if (c.sites.filter((s) => s.hq).length !== 1) err('exactly one site needs "hq": true');
   for (const s of c.sites) {

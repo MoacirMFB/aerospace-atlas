@@ -716,6 +716,10 @@ document.addEventListener('keydown', (e) => {
     else if (S.pop) set({ pop: null });
     else if (S.showF) set({ showF: false });
     else if (S.sel) set({ sel: null });
+    // then deselect, one layer per press: picked states, other filters and search, compare picks
+    else if (S.f.states.length) set({ f: { ...S.f, states: [] } });
+    else if (S.text || FIELDS.some((g) => S.f[g.key].length)) set({ f: emptyF(), text: '' });
+    else if (S.cmp.length) set({ cmp: [] });
     return;
   }
   if (e.target.matches('input, textarea')) return;

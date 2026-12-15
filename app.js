@@ -147,7 +147,6 @@ map.on('load', () => {
 });
 map.on('move', drawMarkers);
 map.on('resize', drawMarkers);
-map.on('movestart', (e) => { if (e.originalEvent) $('#hint').hidden = true; });
 // A click on the map away from a logo closes what is open and filters by the state under it.
 // A plain click picks just that state (again clears it); Cmd-click on a Mac, Ctrl-click elsewhere, adds or removes one.
 let stateTimer;
@@ -373,7 +372,7 @@ function paintStates() {
     body = `<div class="sh-cats">${opts.filter((o) => n[o]).map((o) => `<span><i style="background:${CAT[opts.indexOf(o) % CAT.length]}"></i>${esc(o)}<small>${n[o]}</small></span>`).join('') || '<p class="sh-note">No matches.</p>'}</div>`;
   }
   for (const name of Object.keys(stats)) map.setFeatureState({ source: 'states', id: name }, { c: color[name] || null, on: picked.has(name) });
-  $('#shade').innerHTML = head + body + `<p class="sh-note">Follows your filters. Click a state to filter by it, ${IS_MAC ? '⌘' : 'Ctrl'}-click to add more.</p>`;
+  $('#shade').innerHTML = head + body;
 }
 
 let hovered = null;
@@ -414,7 +413,6 @@ function boundsOf(sites) {
 function set(patch) {
   const selChanged = 'sel' in patch && patch.sel !== S.sel;
   Object.assign(S, patch);
-  $('#hint').hidden = true;
   render();
   drawMarkers();
   if (selChanged) {

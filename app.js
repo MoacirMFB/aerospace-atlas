@@ -726,6 +726,6 @@ document.addEventListener('keydown', (e) => {
 });
 
 $('#kbd').textContent = IS_MAC ? '⌘K' : 'Ctrl K';
-$('#fix').href = REPO + '/blob/main/data/companies.json';
+$('#fix').href = REPO + '/issues/new/choose';
 render();
 drawMarkers();

@@ -1,0 +1,24 @@
+name: Fix an organization
+description: Report a wrong location, a dead link, a moved headquarters or any other mistake.
+title: "Fix: "
+labels: ["fix"]
+body:
+  - type: input
+    id: name
+    attributes:
+      label: Organization
+      description: The name as it appears on the map.
+    validations:
+      required: true
+  - type: textarea
+    id: change
+    attributes:
+      label: What should change
+      placeholder: The headquarters moved from Los Angeles, CA to Seattle, WA in 2026.
+    validations:
+      required: true
+  - type: textarea
+    id: source
+    attributes:
+      label: Where this comes from
+      description: A link that backs up the change, if you have one.

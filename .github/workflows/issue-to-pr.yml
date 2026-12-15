@@ -1,0 +1,59 @@
+name: Turn an "Add an organization" issue into a pull request
+on:
+  issues:
+    types: [opened, edited]
+permissions:
+  contents: write
+  pull-requests: write
+  issues: write
+concurrency:
+  group: issue-${{ github.event.issue.number }}
+  cancel-in-progress: true
+jobs:
+  build:
+    if: contains(github.event.issue.labels.*.name, 'new-organization') && github.event.issue.state == 'open'
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      # the issue text is untrusted: it only ever reaches the scripts through environment variables
+      ISSUE_BODY: ${{ github.event.issue.body }}
+      N: ${{ github.event.issue.number }}
+      AUTHOR: ${{ github.event.issue.user.login }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Build the entry
+        id: build
+        run: |
+          set +e
+          node scripts/from-issue.mjs > "$RUNNER_TEMP/out.txt"
+          code=$?
+          if [ $code -eq 0 ]; then node scripts/geocode.mjs >> "$RUNNER_TEMP/geo.txt" && node scripts/validate.mjs >> "$RUNNER_TEMP/out.txt" 2>&1; code=$?; fi
+          if grep -q "NOT FOUND" "$RUNNER_TEMP/geo.txt" 2>/dev/null; then echo "- The headquarters city or address could not be found on the map. Check the spelling." >> "$RUNNER_TEMP/out.txt"; code=1; fi
+          echo "ok=$([ $code -eq 0 ] && echo yes || echo no)" >> "$GITHUB_OUTPUT"
+          exit 0
+      - name: Explain what to fix
+        if: steps.build.outputs.ok == 'no'
+        run: |
+          { echo "Thanks! The bot could not add this yet:"; echo; cat "$RUNNER_TEMP/out.txt"; echo; echo "Edit this issue to fix it, and the bot will try again."; } > "$RUNNER_TEMP/msg.md"
+          gh issue comment "$N" --body-file "$RUNNER_TEMP/msg.md"
+      - name: Open or update the pull request
+        if: steps.build.outputs.ok == 'yes'
+        run: |
+          name="$(head -n 1 "$RUNNER_TEMP/out.txt")"
+          branch="add/issue-$N"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898+github-actions[bot]@users.noreply.github.com"
+          git switch -c "$branch"
+          git add data/companies.json
+          git commit -m "Add $name (from issue #$N by @$AUTHOR)"
+          git push -f origin "$branch"
+          pr="$(gh pr list --head "$branch" --json url --jq '.[0].url')"
+          if [ -z "$pr" ]; then
+            pr="$(gh pr create --head "$branch" --title "Add $name" --body "Adds $name from #$N, submitted by @$AUTHOR. Closes #$N.")"
+            gh issue comment "$N" --body "Thanks! This is now a pull request: $pr. A maintainer will review it, and it goes on the map once merged. Edit this issue to change anything before then."
+          else
+            gh issue comment "$N" --body "Updated $pr with your edits."
+          fi

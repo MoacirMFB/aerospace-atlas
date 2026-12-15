@@ -27,6 +27,10 @@ Then open http://localhost:8000.
 
 ## Add or fix a company
 
+The easiest way is the [**Add an organization**](../../issues/new?template=add-organization.yml) form (or **Fix an organization** for corrections). After you submit it, a bot checks the answers, places the headquarters on the map and opens a pull request for a maintainer to review. If something is missing, the bot comments on your issue, and you can edit the issue to try again. The map's "Add or fix an organization" link opens these forms.
+
+To edit the data directly instead:
+
 All data is in [`data/companies.json`](data/companies.json), one company per line. Allowed filter values are in [`data/fields.json`](data/fields.json).
 
 ```json

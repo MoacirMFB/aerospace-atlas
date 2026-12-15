@@ -1,0 +1,161 @@
+name: Add an organization
+description: Put a company, lab, university or agency on the map. A maintainer reviews it before it goes live.
+title: "Add: "
+labels: ["new-organization"]
+body:
+  - type: markdown
+    attributes:
+      value: Fill in what you know. When you submit, a bot turns this into a change to the map and a maintainer reviews it. You can edit this issue later to correct anything.
+  - type: input
+    id: name
+    attributes:
+      label: Name
+      placeholder: Stellerian
+    validations:
+      required: true
+  - type: input
+    id: website
+    attributes:
+      label: Website
+      placeholder: https://www.example.com
+    validations:
+      required: true
+  - type: input
+    id: careers
+    attributes:
+      label: Careers page
+      description: Leave empty to use the website.
+  - type: textarea
+    id: description
+    attributes:
+      label: What they do
+      description: One sentence, under 200 characters.
+    validations:
+      required: true
+  - type: dropdown
+    id: type
+    attributes:
+      label: Type
+      options:
+        - "Company"
+        - "Government"
+        - "Academia"
+        - "Research lab"
+        - "Nonprofit"
+    validations:
+      required: true
+  - type: input
+    id: parent
+    attributes:
+      label: Part of
+      description: For a research lab, the university or agency it belongs to, as named on the map.
+  - type: input
+    id: city
+    attributes:
+      label: Headquarters city
+      placeholder: Seattle, WA
+    validations:
+      required: true
+  - type: input
+    id: address
+    attributes:
+      label: Headquarters street address
+      description: Optional. Leave empty for a home office.
+  - type: textarea
+    id: sites
+    attributes:
+      label: Other locations
+      description: One per line, as City, ST.
+  - type: input
+    id: founded
+    attributes:
+      label: Year founded
+  - type: checkboxes
+    id: markets
+    attributes:
+      label: Market
+      options:
+        - label: "Launch"
+        - label: "Spacecraft"
+        - label: "Earth observation"
+        - label: "Telecom"
+        - label: "Human spaceflight"
+        - label: "In-space services"
+        - label: "Propulsion & parts"
+        - label: "Ground & software"
+        - label: "Aviation"
+        - label: "Defense"
+        - label: "Advisory"
+  - type: checkboxes
+    id: orbits
+    attributes:
+      label: Where they fly
+      options:
+        - label: "Airspace"
+        - label: "Suborbital"
+        - label: "VLEO"
+        - label: "LEO"
+        - label: "MEO"
+        - label: "GEO"
+        - label: "Cislunar"
+        - label: "Lunar surface"
+        - label: "Deep space"
+  - type: checkboxes
+    id: missions
+    attributes:
+      label: Mission
+      options:
+        - label: "Commercial"
+        - label: "Military"
+        - label: "Science"
+  - type: checkboxes
+    id: industry
+    attributes:
+      label: Industry
+      description: Upstream builds or launches things that fly. Downstream uses data or services from space.
+      options:
+        - label: "Upstream"
+        - label: "Downstream"
+  - type: checkboxes
+    id: roles
+    attributes:
+      label: Role
+      options:
+        - label: "Prime contractor"
+        - label: "Supplier"
+        - label: "Operator"
+        - label: "Advisor / research"
+  - type: dropdown
+    id: size
+    attributes:
+      label: Size
+      description: Staff under 200 is Small, 200 to 2,000 is Medium, over 2,000 is Large.
+      options:
+        - "Small"
+        - "Medium"
+        - "Large"
+    validations:
+      required: true
+  - type: dropdown
+    id: stage
+    attributes:
+      label: Stage
+      options:
+        - "Not sure"
+        - "Startup"
+        - "Established"
+  - type: dropdown
+    id: revenue
+    attributes:
+      label: Revenue
+      options:
+        - "Under $50M"
+        - "$50M–500M"
+        - "$0.5B–5B"
+        - "$5B+"
+        - "Not public"
+  - type: textarea
+    id: source
+    attributes:
+      label: Where this comes from
+      description: A link that backs up the details, if the website does not.

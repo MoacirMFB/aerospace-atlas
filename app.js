@@ -80,7 +80,8 @@ const alias = (n) => [ABBR[n], PLACES[n]?.code, PLACES[n]?.alias].filter(Boolean
 CO.forEach((c) => {
   const v = FIELDS.flatMap((g) => vals(c, g.key));
   c.pre = words([c.name, ...c.sites.map((s) => s.city)].join(' '));
-  c.hay = [...new Set(words([c.name, c.description, c.host, ...v, ...v.map((x) => SYN[x] || ''), ...c.sites.map((s) => s.city), ...c.regions, ...c.countries.flatMap((x) => [x, PLACES[x].alias || '']), ...c.states.map((x) => ABBR[x])].join(' ')))];
+  // The copy without apostrophes lets "damico" find D'Amico.
+  c.hay = [...new Set(words([c.name, c.description, c.description.replace(/['’]/g, ''), c.host, ...v, ...v.map((x) => SYN[x] || ''), ...c.sites.map((s) => s.city), ...c.regions, ...c.countries.flatMap((x) => [x, PLACES[x].alias || '']), ...c.states.map((x) => ABBR[x])].join(' ')))];
 });
 const BY = Object.fromEntries(CO.map((c) => [c.id, c]));
 // A research lab can name its university as "parent"; the university's card lists its labs.

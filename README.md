@@ -1,6 +1,6 @@
 # Aerospace Atlas
 
-An open, interactive map of US aerospace and space organizations: companies, government agencies, universities and nonprofits. Zoom in to find where companies are, click a logo for the website and careers page, filter by type, state, market, orbit, mission, years active, size, stage, role and revenue, and compare two companies side by side.
+An open, interactive map of aerospace and space organizations in the US, Canada and Europe: companies, government agencies, universities and nonprofits. Zoom in to find where companies are, click a logo for the website and careers page, filter by type, region, country, state or province, market, orbit, mission, years active, size, stage, role and revenue, and compare two companies side by side.
 
 **Open the map: https://moacirmfb.github.io/aerospace-atlas/**
 
@@ -8,11 +8,12 @@ An open, interactive map of US aerospace and space organizations: companies, gov
 - Click a logo once to see all of the company's sites, connected by lines. Double-click it to zoom in to that site.
 - Each site in the company card has a Maps link that opens it in Google Maps.
 - Light and dark mode: the sun/moon button. It starts from your system setting.
-- Ctrl K, Ctrl F or `/` (⌘K on Mac) to search. Search reads names, descriptions, cities, states (`Texas` or `TX`), and every filter value with its synonyms (`VLEO`, `GEO`, `geostationary`, `upstream`, `robotics`, `lunar`). Pick "Show all matches on the map" to keep the search as a filter.
+- Ctrl K, Ctrl F or `/` (⌘K on Mac) to search. Search reads names, descriptions, cities, countries (`Germany`, `UK`), states and provinces (`Texas` or `TX`), and every filter value with its synonyms (`VLEO`, `GEO`, `geostationary`, `upstream`, `robotics`, `lunar`). Pick "Show all matches on the map" to keep the search as a filter.
 - Filter groups fold open and closed; the map remembers which ones you closed.
-- Click a state anywhere on the map, away from a logo, to filter to it. Click it again to clear it. Cmd-click (Ctrl-click on Windows and Linux) adds or removes more states. Filtered states get an outline and a light tint.
-- When a filter or search is on, a list of the matching organizations opens on the right, A to Z with logos. Sort it by name, founding year, number of locations, size or state, narrow it by name or city, click a row to fly to that organization, or use the arrow beside it to open its website. Fold the list away to a small tab and bring it back from there.
-- Color states colors each state by how many organizations or locations it has, organizations per area, or the most common market, orbit, mission or type. The colors follow your filters, so you can filter to Launch and see launch companies by state. Hover a state for its numbers. State shapes come from the [us-atlas](https://github.com/topojson/us-atlas) package (US Census Bureau boundaries) and load only when you turn coloring on.
+- Click a US state or another country on the map, away from a logo, to filter to it. Click it again to clear it. Cmd-click (Ctrl-click on Windows and Linux) adds or removes more. Picked places get an outline and a light tint.
+- Pick a region, country, state or province in Filters and the map moves there. Picks add up (Canada and Texas), and a pick inside another narrows it (Europe and Germany shows Germany).
+- When a filter or search is on, a list of the matching organizations opens on the right, A to Z with logos. Sort it by name, founding year, number of locations, size, or state or country, narrow it by name or city, click a row to fly to that organization, or use the arrow beside it to open its website. Fold the list away to a small tab and bring it back from there.
+- Color map colors each US state and each other country by how many organizations or locations it has, organizations per area, or the most common market, orbit, mission or type. The colors follow your filters, so you can filter to Launch and see launch companies by place. Hover a place for its numbers. Shapes come from the [us-atlas](https://github.com/topojson/us-atlas) (US Census Bureau) and [world-atlas](https://github.com/topojson/world-atlas) (Natural Earth) packages.
 - Share a company with a link: `…/#c=spacex`.
 
 ## Run it locally
@@ -44,7 +45,7 @@ All data is in [`data/companies.json`](data/companies.json), one company per lin
 ```
 
 - `short`: 1 to 3 letters, shown when no logo loads.
-- `sites`: every office, factory or launch site; exactly one has `"hq": true`.
+- `sites`: every office, factory or launch site; exactly one has `"hq": true`. Write `city` as `"Denver, CO"`, `"Montreal, QC, Canada"` or `"Munich, Germany"`. The country, region and state filters read it. Countries and their regions are in [`data/places.json`](data/places.json).
 - `size`: Small (under 200 staff), Medium (200 to 2,000), Large (2,000+).
 - `revenue`: an estimate band, or `Not public`.
 - Years active is computed from `founded`; do not add it. Leave `founded` and `stage` out when you don't know them, as for many companies found through federal research awards; they then skip the age and stage filters.

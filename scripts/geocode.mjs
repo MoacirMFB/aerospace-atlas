@@ -1,6 +1,7 @@
 // Fills in lat/lon for any site without them, from its "address" + "city" (or just "city"), using OpenStreetMap Nominatim.
 // Run: node scripts/geocode.mjs   (about one request per second, per Nominatim's usage policy)
 import { readFileSync, writeFileSync } from 'node:fs';
+import { placeOf } from './place.mjs';
 
 const file = new URL('../data/companies.json', import.meta.url);
 const companies = JSON.parse(readFileSync(file, 'utf8'));
@@ -16,7 +17,7 @@ console.log(`${missing.length} site(s) need coordinates`);
 for (const s of missing) {
   const q = s.address ? `${s.address}, ${s.city}` : s.city;
   if (!known.has(q)) {
-    const url = `https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=us&q=${encodeURIComponent(q)}`;
+    const url = `https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=${placeOf(s.city)?.code || ''}&q=${encodeURIComponent(q)}`;
     const res = await fetch(url, { headers: { 'User-Agent': 'aerospace-atlas-geocoder/1.0' } });
     const [hit] = res.ok ? await res.json() : [];
     known.set(q, hit ? [+(+hit.lat).toFixed(5), +(+hit.lon).toFixed(5)] : null);

@@ -1,7 +1,7 @@
 // Aerospace Atlas: map, filters, search and compare. No build step; data lives in data/*.json.
 const REPO = 'https://github.com/MoacirMFB/aerospace-atlas';
 const STYLE = 'https://tiles.openfreemap.org/styles/dark';
-const US = [[-125, 24], [-66.5, 49.5]];
+const HOME = [[-125, 26], [36, 66]]; // North America to eastern Europe
 const MAX_Z = 16, CR = 40, FAN_Z = 11; // CR: logos closer than this many pixels share one group
 const TINT = ['#1D4ED8', '#B91C1C', '#047857', '#6D28D9', '#B45309', '#0E7490', '#BE185D', '#334155'];
 const SIZE_TXT = { Small: 'Small, under 200 staff', Medium: 'Medium, 200 to 2,000', Large: 'Large, 2,000+ staff' };
@@ -27,7 +27,8 @@ const ICON = {
 };
 
 const STATES = { AL: 'Alabama', AK: 'Alaska', AZ: 'Arizona', AR: 'Arkansas', CA: 'California', CO: 'Colorado', CT: 'Connecticut', DE: 'Delaware', DC: 'District of Columbia', FL: 'Florida', GA: 'Georgia', HI: 'Hawaii', ID: 'Idaho', IL: 'Illinois', IN: 'Indiana', IA: 'Iowa', KS: 'Kansas', KY: 'Kentucky', LA: 'Louisiana', ME: 'Maine', MD: 'Maryland', MA: 'Massachusetts', MI: 'Michigan', MN: 'Minnesota', MS: 'Mississippi', MO: 'Missouri', MT: 'Montana', NE: 'Nebraska', NV: 'Nevada', NH: 'New Hampshire', NJ: 'New Jersey', NM: 'New Mexico', NY: 'New York', NC: 'North Carolina', ND: 'North Dakota', OH: 'Ohio', OK: 'Oklahoma', OR: 'Oregon', PA: 'Pennsylvania', PR: 'Puerto Rico', RI: 'Rhode Island', SC: 'South Carolina', SD: 'South Dakota', TN: 'Tennessee', TX: 'Texas', UT: 'Utah', VT: 'Vermont', VA: 'Virginia', WA: 'Washington', WV: 'West Virginia', WI: 'Wisconsin', WY: 'Wyoming' };
-const ABBR = Object.fromEntries(Object.entries(STATES).map(([k, v]) => [v, k]));
+const PROVINCES = { AB: 'Alberta', BC: 'British Columbia', MB: 'Manitoba', NB: 'New Brunswick', NL: 'Newfoundland and Labrador', NS: 'Nova Scotia', NT: 'Northwest Territories', NU: 'Nunavut', ON: 'Ontario', PE: 'Prince Edward Island', QC: 'Quebec', SK: 'Saskatchewan', YT: 'Yukon' };
+const ABBR = Object.fromEntries(Object.entries({ ...STATES, ...PROVINCES }).map(([k, v]) => [v, k]));
 // Extra words so a search finds a category by its everyday name (searching "robotics" finds in-space servicing).
 const SYN = {
   Launch: 'rocket rockets launcher launch vehicle', Spacecraft: 'satellite satellites smallsat cubesat bus spacecraft', 'Earth observation': 'imagery remote sensing eo sar radar hyperspectral weather climate',
@@ -45,35 +46,64 @@ const words = (t) => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g
 const matches = (c, q) => { const ws = words(q); return ws.length > 0 && ws.every((w) => c.pre.some((h) => h.startsWith(w)) || c.hay.some((h) => (w.length > 3 ? h.startsWith(w) : h === w))); };
 
 // ---------- data ----------
-const [FIELDS, CO] = await Promise.all(['data/fields.json', 'data/companies.json'].map((u) => fetch(u).then((r) => r.json())));
+const [FIELDS, CO, PLACES] = await Promise.all(['data/fields.json', 'data/companies.json', 'data/places.json'].map((u) => fetch(u).then((r) => r.json())));
+// A site's country, region and state or province all come from its city text: "Austin, TX", "Montreal, QC, Canada", "Munich, Germany".
+// PARENT climbs one step: Ontario -> Canada -> North America, Germany -> Western Europe -> Europe.
+const PLACE_KEYS = ['regions', 'countries', 'states'];
+const PARENT = Object.fromEntries([...Object.values(STATES).map((n) => [n, 'United States']), ...Object.values(PROVINCES).map((n) => [n, 'Canada']), ...Object.entries(PLACES).flatMap(([n, p]) => [[n, p.region], ...(/ Europe$/.test(p.region) ? [[p.region, 'Europe']] : [])])]);
+const climb = (n) => { const up = []; for (let x = n; x; x = PARENT[x]) up.push(x); return up; };
+function locate(s) {
+  const parts = s.city.split(', '), last = parts.at(-1);
+  s.country = PLACES[last] ? last : 'United States';
+  s.state = (PLACES[last] ? s.country === 'Canada' && PROVINCES[parts.at(-2)] : STATES[last]) || '';
+  s.in = climb(s.state || s.country);
+}
 CO.forEach((c, i) => {
   c.color = TINT[i % TINT.length];
   c.years = c.founded ? new Date().getFullYear() - c.founded : null;
   c.age = c.years == null ? null : c.years < 5 ? 'Under 5' : c.years < 10 ? '5 to 10' : c.years < 25 ? '10 to 25' : c.years < 50 ? '25 to 50' : 'Over 50';
   c.host = new URL(c.website).hostname.replace(/^www\./, '');
   c.sites.sort((a, b) => (b.hq ? 1 : 0) - (a.hq ? 1 : 0));
-  c.sites.forEach((s, j) => { s.c = c; s.i = j; s.state = STATES[s.city.split(', ').pop()] || ''; });
+  c.sites.forEach((s, j) => { s.c = c; s.i = j; locate(s); });
   c.states = [...new Set(c.sites.map((s) => s.state).filter(Boolean))];
+  c.countries = [...new Set(c.sites.map((s) => s.country))];
+  c.regions = [...new Set(c.sites.flatMap((s) => s.in.filter((x) => x !== s.state && x !== s.country)))];
 });
-// State is worked out from each site's city, so it needs no field in the data.
-FIELDS.splice(1, 0, { key: 'states', label: 'State', hint: 'any location', options: [...new Set(CO.flatMap((c) => c.states))].sort() });
+// Places are worked out from each site's city, so they need no field in the data.
+const used = (key) => [...new Set(CO.flatMap((c) => c[key]))].sort((a, b) => a.localeCompare(b));
+const REGIONS = ['North America', 'Europe', 'Western Europe', 'Northern Europe', 'Southern Europe', 'Central & Eastern Europe'];
+FIELDS.splice(1, 0,
+  { key: 'regions', label: 'Region', hint: 'any location', options: [...REGIONS, ...used('regions').filter((r) => !REGIONS.includes(r))] },
+  { key: 'countries', label: 'Country', hint: 'any location', options: used('countries') },
+  { key: 'states', label: 'State or province', hint: 'US and Canada', options: used('states') });
+const alias = (n) => [ABBR[n], PLACES[n]?.code, PLACES[n]?.alias].filter(Boolean).join(' ');
 CO.forEach((c) => {
   const v = FIELDS.flatMap((g) => vals(c, g.key));
   c.pre = words([c.name, ...c.sites.map((s) => s.city)].join(' '));
-  c.hay = [...new Set(words([c.name, c.description, c.host, ...v, ...v.map((x) => SYN[x] || ''), ...c.sites.map((s) => s.city), ...c.states.map((x) => ABBR[x])].join(' ')))];
+  c.hay = [...new Set(words([c.name, c.description, c.host, ...v, ...v.map((x) => SYN[x] || ''), ...c.sites.map((s) => s.city), ...c.regions, ...c.countries.flatMap((x) => [x, PLACES[x].alias || '']), ...c.states.map((x) => ABBR[x])].join(' ')))];
 });
 const BY = Object.fromEntries(CO.map((c) => [c.id, c]));
 // A research lab can name its university as "parent"; the university's card lists its labs.
 const LABS = {};
 for (const c of CO) if (c.parent) (LABS[c.parent] ??= []).push(c);
 for (const l of Object.values(LABS)) l.sort((a, b) => a.name.localeCompare(b.name));
-const FACETS = FIELDS.flatMap((g) => g.options.map((o) => ({ key: g.key, group: g.label, label: o, n: CO.filter((c) => vals(c, g.key).includes(o)).length, hay: words([o, SYN[o] || '', g.key === 'states' ? ABBR[o] : ''].join(' ')) })));
+const FACETS = FIELDS.flatMap((g) => g.options.map((o) => ({ key: g.key, group: g.label, label: o, n: CO.filter((c) => vals(c, g.key).includes(o)).length, hay: words([o, SYN[o] || '', PLACE_KEYS.includes(g.key) ? alias(o) : ''].join(' ')) })));
 const emptyF = () => Object.fromEntries(FIELDS.map((g) => [g.key, []]));
 
 const S = { f: emptyF(), text: '', listShut: localStorage.getItem('listShut') === '1', lsort: localStorage.getItem('lsort') || 'az', lq: '', fold: new Set(JSON.parse(localStorage.getItem('fold') || '["states"]')), shade: localStorage.getItem('shade') || '', menu: false, sel: null, cmp: [], cmpOpen: false, pal: false, q: '', act: 0, showF: false, pop: null };
-// With a state filter on, only the sites in those states are drawn.
-const siteOk = (s) => !S.f.states.length || S.f.states.includes(s.state);
-const passes = (c) => (!S.text || matches(c, S.text)) && FIELDS.every((g) => !S.f[g.key].length || S.f[g.key].some((v) => vals(c, g.key).includes(v)));
+// Picked places add up (Canada + Texas), but a pick inside another narrows it (Europe + Germany shows Germany).
+let picksOf = null, picks = new Set();
+function placePicks() {
+  if (picksOf !== S.f) {
+    picksOf = S.f;
+    const all = PLACE_KEYS.flatMap((k) => S.f[k]), outer = new Set(all.flatMap((n) => climb(n).slice(1)));
+    picks = new Set(all.filter((n) => !outer.has(n)));
+  }
+  return picks;
+}
+// With a place picked, only the sites in it are drawn.
+const siteOk = (s) => { const p = placePicks(); return !p.size || s.in.some((n) => p.has(n)); };
+const passes = (c) => (!S.text || matches(c, S.text)) && c.sites.some(siteOk) && FIELDS.every((g) => PLACE_KEYS.includes(g.key) || !S.f[g.key].length || S.f[g.key].some((v) => vals(c, g.key).includes(v)));
 
 // ---------- logos: the company's own icon, falling back to its initials ----------
 // ponytail: favicon service at view time; drop files in logos/ and set "logo" for crisp ones
@@ -97,7 +127,7 @@ document.addEventListener('load', (e) => {
 
 // ---------- map ----------
 const map = new maplibregl.Map({
-  container: 'map', style: STYLE, bounds: US, fitBoundsOptions: { padding: 40 },
+  container: 'map', style: STYLE, bounds: HOME, fitBoundsOptions: { padding: 40 },
   maxZoom: MAX_Z, dragRotate: false, pitchWithRotate: false, attributionControl: { compact: true },
 });
 map.touchZoomRotate.disableRotation();
@@ -147,8 +177,8 @@ map.on('load', () => {
 });
 map.on('move', drawMarkers);
 map.on('resize', drawMarkers);
-// A click on the map away from a logo closes what is open and filters by the state under it.
-// A plain click picks just that state (again clears it); Cmd-click on a Mac, Ctrl-click elsewhere, adds or removes one.
+// A click on the map away from a logo closes what is open and filters by the state or country under it.
+// A plain click picks just that place (again clears it); Cmd-click on a Mac, Ctrl-click elsewhere, adds or removes one.
 let stateTimer;
 map.on('click', (e) => {
   if (e.originalEvent.target.closest('.mk, .pop')) return;
@@ -157,13 +187,23 @@ map.on('click', (e) => {
   if (S.sel || S.pop) set({ sel: null, pop: null });
   clearTimeout(stateTimer);
   // wait out a double-click, which zooms instead
-  if (f) stateTimer = setTimeout(() => pickState(f.properties.name, add), 260);
+  if (f) stateTimer = setTimeout(() => pickPlace(f.properties.kind, f.properties.name, add), 260);
 });
 map.on('dblclick', () => clearTimeout(stateTimer));
-function pickState(name, add) {
-  const cur = S.f.states;
-  const next = add ? (cur.includes(name) ? cur.filter((x) => x !== name) : [...cur, name]) : cur.length === 1 && cur[0] === name ? [] : [name];
-  set({ f: { ...S.f, states: next }, pop: null });
+const noPlaces = () => Object.fromEntries(PLACE_KEYS.map((k) => [k, []]));
+function pickPlace(key, name, add) {
+  const cur = S.f[key], only = cur.includes(name) && PLACE_KEYS.reduce((n, k) => n + S.f[k].length, 0) === 1;
+  if (add) set({ f: { ...S.f, [key]: cur.includes(name) ? cur.filter((x) => x !== name) : [...cur, name] }, pop: null });
+  else set({ f: { ...S.f, ...noPlaces(), ...(only ? {} : { [key]: [name] }) }, pop: null });
+}
+// Far-off states and islands (Alaska, Hawaii, Puerto Rico, Svalbard, the Azores, the Canaries) would shrink the view of their country, so they count only when picked.
+const FAR = new Set(['Alaska', 'Hawaii', 'Puerto Rico']);
+const isFar = (s) => FAR.has(s.state) || (s.in.includes('Europe') && (s.lat > 72 || (s.lon < -12 && s.lat < 45)));
+function fitPlaces(maxZoom = 8) {
+  const p = placePicks(), all = CO.filter(passes).flatMap((c) => c.sites.filter(siteOk));
+  const near = all.filter((s) => !isFar(s) || p.has(s.state)), sites = near.length ? near : all;
+  if (sites.length && (p.size || S.text)) map.fitBounds(boundsOf(sites), { padding: sidePad(), maxZoom });
+  else map.fitBounds(HOME, { padding: 40 });
 }
 
 function single(s, x, y, on, labels) {
@@ -267,13 +307,15 @@ function updateArcs() {
   src.setData({ type: 'FeatureCollection', features });
 }
 
-// ---------- state colors ----------
-// State shapes: Census Bureau boundaries from the us-atlas package, fetched once the map loads (clicks and colors both use them).
+// ---------- state and country colors ----------
+// US states: Census Bureau boundaries (us-atlas). Other countries: Natural Earth (world-atlas). Fetched once the map loads; clicks and colors both use them.
 const SHAPES_URL = 'https://unpkg.com/us-atlas@3.0.1/states-10m.json';
 const SHAPES_SRI = 'sha384-s0hsN5kwP4LMWbFcTPSZT8Ev6nktHrbEYdPQngLCYA33Qhjk2wtqH5yIEu06AXMY';
+const WORLD_URL = 'https://unpkg.com/world-atlas@2.0.2/countries-50m.json';
+const WORLD_SRI = 'sha384-Aw4s9pX1PTPntIYkZ/qV9IYiF5Gv8eTl6Dd/TT56zfO1Wwd+owFwYUuuXNUMrWkc';
 const SHADES = [
-  { k: 'orgs', label: 'Organizations', note: 'with a site in the state', title: 'Organizations per state' },
-  { k: 'sites', label: 'Locations', note: 'every site counts', title: 'Locations per state' },
+  { k: 'orgs', label: 'Organizations', note: 'with a site there', title: 'Organizations' },
+  { k: 'sites', label: 'Locations', note: 'every site counts', title: 'Locations' },
   { k: 'dense', label: 'Organizations per area', note: 'per 10,000 square miles', title: 'Organizations per 10,000 sq mi' },
   { k: 'markets', label: 'Market', title: 'Most common market' },
   { k: 'orbits', label: 'Where they fly', title: 'Where most of them fly' },
@@ -286,20 +328,30 @@ const PICKED = { dark: 'rgba(125, 178, 255, .35)', light: 'rgba(29, 95, 214, .22
 const CAT = ['#4E79A7', '#F28E2B', '#E15759', '#76B7B2', '#59A14F', '#EDC948', '#B07AA1', '#FF9DA7', '#9C755F', '#BAB0AC', '#86BCB6'];
 const mapReady = new Promise((r) => (map.loaded() ? r() : map.once('load', r)));
 mapReady.then(() => loadShapes());
-let shapes = null; // state name -> area in square miles, once loaded
+let shapes = null; // state or country name -> area in square miles, once loaded
 const shadeMode = () => SHADES.find((m) => m.k === S.shade);
 
 // TopoJSON stores shared borders once as delta-coded arcs; this rebuilds plain GeoJSON polygons.
-function decodeStates(t) {
+const decode = (t, object, keep, west) => {
   const [sx, sy] = t.transform.scale, [tx, ty] = t.transform.translate;
   // the Aleutians cross 180°; shift them west so Alaska stays in one piece
-  const arcs = t.arcs.map((a) => { let x = 0, y = 0; return a.map(([dx, dy]) => { const lon = (x += dx) * sx + tx; return [lon > 0 ? lon - 360 : lon, (y += dy) * sy + ty]; }); });
+  const arcs = t.arcs.map((a) => { let x = 0, y = 0; return a.map(([dx, dy]) => { const lon = (x += dx) * sx + tx; return [west && lon > 0 ? lon - 360 : lon, (y += dy) * sy + ty]; }); });
   const ring = (r) => r.flatMap((i, j) => { const a = i < 0 ? arcs[~i].slice().reverse() : arcs[i]; return j ? a.slice(1) : a; });
-  return t.objects.states.geometries.filter((g) => ABBR[g.properties.name]).map((g) => ({
-    type: 'Feature', properties: { name: g.properties.name },
-    geometry: { type: g.type, coordinates: g.type === 'Polygon' ? g.arcs.map(ring) : g.arcs.map((p) => p.map(ring)) },
+  return t.objects[object].geometries.map((g) => ({ g, name: keep(g.properties.name) })).filter((x) => x.name).map(({ g, name }) => ({
+    type: 'Feature', properties: { name, kind: object },
+    geometry: { type: 'MultiPolygon', coordinates: (g.type === 'Polygon' ? [g.arcs] : g.arcs).map((p) => p.map(ring)) },
   }));
+};
+const WORLD_NAME = { Turkey: 'Türkiye' };
+const USED = new Set(CO.flatMap((c) => c.countries));
+async function fetchShapes() {
+  const [us, world] = await Promise.all([[SHAPES_URL, SHAPES_SRI], [WORLD_URL, WORLD_SRI]].map(async ([u, integrity]) => (await fetch(u, { integrity })).json()));
+  const lands = decode(world, 'countries', (n) => { const x = WORLD_NAME[n] || n; return x !== 'United States' && USED.has(x) && x; });
+  // France's shape carries its overseas departments; keep the part in Europe
+  for (const f of lands) if (f.properties.name === 'France') f.geometry.coordinates = f.geometry.coordinates.filter((p) => p[0][0][0] > -10 && p[0][0][1] > 40 && p[0][0][0] < 15);
+  return [...decode(us, 'states', (n) => ABBR[n] && n, true), ...lands];
 }
+const shapeOf = (s) => (shapes[s.state] ? s.state : s.country);
 // Area on a sphere, in square miles (outer rings minus holes).
 const RAD = Math.PI / 180, R_MI = 3958.76;
 const ringArea = (r) => { let s = 0; for (let i = 1; i < r.length; i++) s += (r[i][0] - r[i - 1][0]) * RAD * (2 + Math.sin(r[i - 1][1] * RAD) + Math.sin(r[i][1] * RAD)); return Math.abs(s * R_MI * R_MI / 2); };
@@ -310,9 +362,9 @@ async function loadShapes() {
   if (loading) return;
   loading = true;
   try {
-    const feats = decodeStates(await (await fetch(SHAPES_URL, { integrity: SHAPES_SRI })).json());
+    const feats = await fetchShapes();
     await mapReady;
-    shapes = Object.fromEntries(feats.map((f) => [f.properties.name, (f.geometry.type === 'Polygon' ? [f.geometry.coordinates] : f.geometry.coordinates).reduce((n, p) => n + polyArea(p), 0)]));
+    shapes = Object.fromEntries(feats.map((f) => [f.properties.name, f.geometry.coordinates.reduce((n, p) => n + polyArea(p), 0)]));
     map.addSource('states', { type: 'geojson', data: { type: 'FeatureCollection', features: feats }, promoteId: 'name' });
     const before = map.getStyle().layers.find((l) => l.type === 'symbol')?.id;
     const hover = ['boolean', ['feature-state', 'hover'], false], on = ['boolean', ['feature-state', 'on'], false];
@@ -321,19 +373,19 @@ async function loadShapes() {
     recolor();
     paintStates();
   } catch (err) {
-    console.warn('State shapes did not load', err);
-    $('#shade').innerHTML = '<p class="sh-note">State shapes did not load. Check your connection and pick the mode again.</p>';
+    console.warn('Map shapes did not load', err);
+    $('#shade').innerHTML = '<p class="sh-note">Map shapes did not load. Check your connection and pick the mode again.</p>';
     loading = false;
   }
 }
 
-// Counts follow the filters: only organizations that pass them, and only their sites in the filtered states.
+// Counts follow the filters: only organizations that pass them, and only their sites in the picked places.
 function stateStats(key) {
   const st = Object.fromEntries(Object.keys(shapes).map((n) => [n, { orgs: 0, sites: 0, tally: {} }]));
   for (const c of CO) {
     if (!passes(c)) continue;
     const here = new Set();
-    for (const s of c.sites) if (st[s.state] && siteOk(s)) { st[s.state].sites++; here.add(s.state); }
+    for (const s of c.sites) { const n = shapeOf(s); if (st[n] && siteOk(s)) { st[n].sites++; here.add(n); } }
     for (const n of here) { st[n].orgs++; if (!COUNTS.includes(key)) for (const v of vals(c, key)) st[n].tally[v] = (st[n].tally[v] || 0) + 1; }
   }
   for (const [n, t] of Object.entries(st)) { t.dense = (t.orgs / shapes[n]) * 1e4; t.top = Object.entries(t.tally).sort((a, b) => b[1] - a[1])[0]; }
@@ -346,16 +398,16 @@ function paintStates() {
   const m = shadeMode();
   $('#shadeBtn').classList.toggle('on', !!m);
   $('#shade').hidden = !m;
-  if (!shapes) { if (m) { $('#shade').innerHTML = `<p class="sh-note">Loading state shapes…</p>`; loadShapes(); } return; }
-  const picked = new Set(S.f.states);
+  if (!shapes) { if (m) { $('#shade').innerHTML = `<p class="sh-note">Loading map shapes…</p>`; loadShapes(); } return; }
+  const p = placePicks(), picked = new Set(Object.keys(shapes).filter((n) => climb(n).some((x) => p.has(x))));
   if (!m) {
-    // no coloring: only the states in the State filter get a light tint and an outline
+    // no coloring: only the picked places get a light tint and an outline
     $('#tip').hidden = true;
     for (const name of Object.keys(shapes)) map.setFeatureState({ source: 'states', id: name }, { c: picked.has(name) ? PICKED[theme()] : null, on: picked.has(name) });
     return;
   }
   stats = stateStats(m.k);
-  const color = {}, head = `<div class="sh-head"><strong>${esc(m.title)}</strong><button class="x hv" data-act="shade" data-k="" aria-label="Stop coloring states">${ICON.x}</button></div>`;
+  const color = {}, head = `<div class="sh-head"><strong>${esc(m.title)}</strong><button class="x hv" data-act="shade" data-k="" aria-label="Stop coloring the map">${ICON.x}</button></div>`;
   let body;
   if (COUNTS.includes(m.k)) {
     // ponytail: quantile classes so a few big states don't wash out the rest; fixed bins if people want to compare across filters
@@ -402,7 +454,8 @@ function setShade(k) {
   set({ shade: k, menu: false });
 }
 
-const sidePad = () => (innerWidth > 760 ? { top: 90, bottom: 90, left: 60, right: 420 } : 40);
+const sidePad = () => (innerWidth > 760 ? { top: 90, bottom: 90, left: S.showF ? 380 : 60, right: 420 }
+  : S.sel || Object.values(S.f).some((v) => v.length) || S.text ? { top: innerHeight * .25, bottom: innerHeight * .57, left: 30, right: 30 } : 40); // on a phone the list or card covers the lower half
 function boundsOf(sites) {
   const b = new maplibregl.LngLatBounds();
   for (const s of sites) b.extend([s.lon, s.lat]);
@@ -457,6 +510,7 @@ const saveFold = () => localStorage.setItem('fold', JSON.stringify([...S.fold]))
 function toggleF(key, v) {
   const cur = S.f[key];
   set({ f: { ...S.f, [key]: cur.includes(v) ? cur.filter((x) => x !== v) : [...cur, v] }, pop: null });
+  if (PLACE_KEYS.includes(key)) fitPlaces();
 }
 
 function toggleCmp(id) {
@@ -507,7 +561,7 @@ function palItems() {
   const ws = words(q);
   const score = (c) => (c.name.toLowerCase().startsWith(q) ? 0 : c.name.toLowerCase().includes(q) ? 1 : 2);
   const hits = CO.filter((c) => matches(c, q)).sort((a, b) => score(a) - score(b));
-  const exact = (x) => x.label.toLowerCase() === q || (x.key === 'states' && ABBR[x.label].toLowerCase() === q);
+  const exact = (x) => x.label.toLowerCase() === q || (PLACE_KEYS.includes(x.key) && alias(x.label).toLowerCase().split(' ').includes(q));
   const facets = FACETS.filter((x) => x.n && ws.every((w) => x.hay.some((h) => h.startsWith(w)))).sort((a, b) => exact(b) - exact(a)).slice(0, 4).map((x) => ({ type: 'facet', x }));
   const cos = hits.slice(0, 8).map((c) => ({ type: 'co', c }));
   const all = hits.length > 1 ? [{ type: 'all', q: S.q.trim(), n: hits.length }] : [];
@@ -516,8 +570,8 @@ function palItems() {
 }
 function runItem(it) {
   if (it.type === 'co') selectCo(it.c.id, true);
-  else if (it.type === 'all') { set({ text: it.q, pal: false, sel: null }); map.fitBounds(US, { padding: 40 }); }
-  else { const cur = S.f[it.x.key]; set({ f: { ...S.f, [it.x.key]: cur.includes(it.x.label) ? cur : [...cur, it.x.label] }, pal: false }); }
+  else if (it.type === 'all') { set({ text: it.q, pal: false, sel: null }); fitPlaces(); }
+  else { const cur = S.f[it.x.key]; set({ f: { ...S.f, [it.x.key]: cur.includes(it.x.label) ? cur : [...cur, it.x.label] }, pal: false }); if (PLACE_KEYS.includes(it.x.key)) fitPlaces(); }
 }
 
 // ---------- rendering ----------
@@ -529,13 +583,13 @@ const SORTS = {
   big: (a, b) => SIZE_RANK[b.size] - SIZE_RANK[a.size] || a.name.localeCompare(b.name),
   state: (a, b) => stateOf(a).localeCompare(stateOf(b)) || a.name.localeCompare(b.name),
 };
-const stateOf = (c) => { const st = (c.sites.find(siteOk) || c.sites[0]).city.split(', ').pop(); return STATES[st] || st; };
+const stateOf = (c) => { const s = c.sites.find(siteOk) || c.sites[0]; return s.state || s.country; };
 // the list's own box narrows by name or city as you type
 const inList = (c, q) => words(q).every((w) => c.pre.some((h) => h.startsWith(w)));
 let listKey = '';
 function renderList(active) {
   const rows = (S.lq.trim() ? active.filter((c) => inList(c, S.lq)) : active).slice().sort(SORTS[S.lsort] || SORTS.az);
-  const sts = S.f.states, where = sts.length === 1 ? ` in ${sts[0]}` : sts.length === 2 ? ` in ${sts[0]} and ${sts[1]}` : sts.length ? ` in ${sts.length} states` : '';
+  const sts = [...placePicks()], where = sts.length === 1 ? ` in ${sts[0]}` : sts.length === 2 ? ` in ${sts[0]} and ${sts[1]}` : sts.length ? ` in ${sts.length} places` : '';
   $('#listN').textContent = `${active.length} ${active.length === 1 ? 'organization' : 'organizations'}${where}`;
   const key = S.lsort + '|' + rows.map((c) => c.id).join();
   if (key === listKey) return;
@@ -651,7 +705,7 @@ function renderPal() {
     return head + (it.type === 'co'
       ? `<button class="row${act}" role="option" aria-selected="${!!act}" data-act="pi" data-i="${i}">${tile(it.c, 32)}<span><strong>${esc(it.c.name)}</strong><small>${esc(it.c.sites[0].city)} · ${esc(it.c.markets.slice(0, 2).join(', '))}</small></span></button>`
       : `<button class="row${act}" role="option" aria-selected="${!!act}" data-act="pi" data-i="${i}"><span class="ficon">${ICON.filter}</span><span><strong>${esc(it.x.label)}</strong><small>Filter · ${esc(it.x.group)}</small></span></button>`);
-  }).join('') : '<div class="empty">No matches. Try a state, a city, or a word like lunar, GEO or robotics.</div>';
+  }).join('') : '<div class="empty">No matches. Try a country, a city, or a word like lunar, GEO or robotics.</div>';
   $('#palList .act')?.scrollIntoView({ block: 'nearest' });
 }
 
@@ -688,7 +742,7 @@ document.addEventListener('click', (e) => {
     case 'clearCmp': set({ cmp: [], cmpOpen: false }); break;
     case 'zin': map.zoomIn(); break;
     case 'zout': map.zoomOut(); break;
-    case 'fit': map.fitBounds(US, { padding: 40 }); break;
+    case 'fit': fitPlaces(); break;
   }
 });
 $('#lq').addEventListener('input', (e) => { S.lq = e.target.value; render(); });
@@ -715,8 +769,8 @@ document.addEventListener('keydown', (e) => {
     else if (S.pop) set({ pop: null });
     else if (S.showF) set({ showF: false });
     else if (S.sel) set({ sel: null });
-    // then deselect, one layer per press: picked states, other filters and search, compare picks
-    else if (S.f.states.length) set({ f: { ...S.f, states: [] } });
+    // then deselect, one layer per press: picked places, other filters and search, compare picks
+    else if (PLACE_KEYS.some((k2) => S.f[k2].length)) set({ f: { ...S.f, ...noPlaces() } });
     else if (S.text || FIELDS.some((g) => S.f[g.key].length)) set({ f: emptyF(), text: '' });
     else if (S.cmp.length) set({ cmp: [] });
     return;

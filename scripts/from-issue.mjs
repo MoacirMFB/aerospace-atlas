@@ -3,6 +3,7 @@
 // The issue body is what GitHub's issue form produces: "### Label" headings, each followed by the answer.
 // Prints the new entry's name on success. On a problem it prints one line per problem and exits with code 1.
 import { readFileSync, writeFileSync } from 'node:fs';
+import { placeOf } from './place.mjs';
 
 const file = new URL('../data/companies.json', import.meta.url);
 const companies = JSON.parse(readFileSync(file, 'utf8'));
@@ -22,7 +23,8 @@ const checked = (l) => [...(answers[l] || '').matchAll(/^- \[[xX]\] (.+)$/gm)].m
 
 const problems = [];
 const need = (ok, msg) => { if (!ok) problems.push(msg); };
-const norm = (s) => s.toLowerCase().replace(/[^a-z0-9]/g, '');
+const plain = (s) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, ''); // é -> e
+const norm = (s) => plain(s).toLowerCase().replace(/[^a-z0-9]/g, '');
 const host = (u) => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch { return ''; } };
 
 const name = text('Name').slice(0, 80);
@@ -41,8 +43,8 @@ need(/^https:\/\/[^\s]+\.[^\s]+$/.test(website), 'Website must be a full address
 need(/^https:\/\/[^\s]+$/.test(careers), 'Careers page must start with https://');
 need(description.length >= 10 && description.length <= 220, 'What they do must be one sentence of 10 to 220 characters.');
 need(opts.type.includes(type), `Type must be one of: ${opts.type.join(', ')}.`);
-for (const c of [city, ...other]) need(/^[^,]+, [A-Z]{2}$/.test(c), `"${c || '(empty)'}" should look like City, ST (for example Seattle, WA).`);
-need(!founded || (/^\d{4}$/.test(founded) && +founded >= 1600 && +founded <= new Date().getFullYear()), 'Year founded must be a year such as 2019.');
+for (const c of [city, ...other]) need(placeOf(c), `"${c || '(empty)'}" should look like Seattle, WA or Montreal, QC, Canada or Munich, Germany.`);
+need(!founded || (/^\d{4}$/.test(founded) && +founded >= 1000 && +founded <= new Date().getFullYear()), 'Year founded must be a year such as 2019.');
 
 const same = companies.find((c) => norm(c.name) === norm(name) || (host(website) && host(c.website) === host(website)));
 need(!same, `"${same?.name}" is already on the map. To change it, open a "Fix an organization" issue instead.`);
@@ -85,10 +87,10 @@ if (problems.length) {
   process.exit(1);
 }
 
-let id = name.toLowerCase().replace(/&/g, 'and').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'org';
+let id = plain(name).toLowerCase().replace(/&/g, 'and').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'org';
 while (companies.some((c) => c.id === id)) id += '-2';
-const words = name.split(/\s+/).filter((w) => /^[A-Za-z0-9]/.test(w));
-const short = (words.length > 1 ? words.slice(0, 3).map((w) => w[0]).join('') : name.replace(/[^A-Za-z0-9]/g, '').slice(0, 2)).toUpperCase();
+const words = plain(name).split(/\s+/).filter((w) => /^[A-Za-z0-9]/.test(w));
+const short = (words.length > 1 ? words.slice(0, 3).map((w) => w[0]).join('') : plain(name).replace(/[^A-Za-z0-9]/g, '').slice(0, 2)).toUpperCase();
 // same key order as the rest of the file
 const { name: n, website: w, careers: cr, description: d, ...rest } = entry;
 companies.push({ id, name: n, short, ...(rest.founded ? { founded: rest.founded } : {}), website: w, careers: cr, description: d, ...rest });

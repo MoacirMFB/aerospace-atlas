@@ -53,7 +53,8 @@ body:
     id: city
     attributes:
       label: Headquarters city
-      placeholder: Seattle, WA
+      description: US, Canada or Europe.
+      placeholder: Seattle, WA or Montreal, QC, Canada or Munich, Germany
     validations:
       required: true
   - type: input
@@ -65,7 +66,7 @@ body:
     id: sites
     attributes:
       label: Other locations
-      description: One per line, as City, ST.
+      description: One per line, written like the headquarters city.
   - type: input
     id: founded
     attributes:

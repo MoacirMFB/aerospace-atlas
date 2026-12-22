@@ -1,5 +1,6 @@
 // Checks data/companies.json against data/fields.json. Run: node scripts/validate.mjs
 import { readFileSync } from 'node:fs';
+import { placeOf } from './place.mjs';
 
 const read = (p) => JSON.parse(readFileSync(new URL('../' + p, import.meta.url), 'utf8'));
 const fields = read('data/fields.json');
@@ -17,7 +18,7 @@ for (const [i, c] of companies.entries()) {
   if (ids.has(c.id)) err(`duplicate id "${c.id}"`);
   ids.add(c.id);
   if ((c.short || '').length > 3) err('"short" is at most 3 characters');
-  if (c.founded != null && (!Number.isInteger(c.founded) || c.founded < 1600 || c.founded > new Date().getFullYear())) err('"founded" must be a year');
+  if (c.founded != null && (!Number.isInteger(c.founded) || c.founded < 1000 || c.founded > new Date().getFullYear())) err('"founded" must be a year');
   for (const k of ['website', 'careers', 'logo']) {
     if (c[k] != null && !/^(https:\/\/|logos\/)/.test(c[k])) err(`"${k}" must start with https:// (or logos/ for a logo)`);
   }
@@ -34,8 +35,10 @@ for (const [i, c] of companies.entries()) {
   for (const s of c.sites) {
     if (!s.city) err('a site is missing "city"');
     if (s.address != null && (typeof s.address !== 'string' || !/^\S/.test(s.address))) err(`site "${s.city}" has an empty "address"`);
-    // ponytail: rough box around the 50 states and territories; tighten if it lets typos through
-    if (!(s.lat > 13 && s.lat < 72 && s.lon > -180 && s.lon < -64)) err(`site "${s.city}" has lat/lon outside the US`);
+    const place = placeOf(s.city);
+    if (!place) { err(`site "${s.city}" must read "City, ST", "City, ON, Canada" or "City, Country" with a country from data/places.json`); continue; }
+    const [w, so, e, n] = place.box; // ponytail: a box around the country; catches a wrong country or swapped lat/lon, not a wrong town
+    if (!(s.lat > so && s.lat < n && s.lon > w && s.lon < e)) err(`site "${s.city}" has lat/lon outside its country`);
   }
 }
 

@@ -11,8 +11,8 @@ const ids = new Set();
 for (const [i, c] of companies.entries()) {
   const at = `#${i} ${c.name || '(no name)'}`;
   const err = (msg) => errors.push(`${at}: ${msg}`);
-  const station = /^(Ground station|Space analog)$/.test(c.type); // a place, not an employer: careers, size and revenue are optional
-  for (const k of ['id', 'name', 'short', 'website', ...(station ? [] : ['careers']), 'description']) {
+  const station = /^(Ground station|Space analog)$/.test(c.type); // a place, not an employer: careers, size and revenue are optional; labs need no careers either
+  for (const k of ['id', 'name', 'short', 'website', ...(station || c.type === 'Research lab' ? [] : ['careers']), 'description']) {
     if (typeof c[k] !== 'string' || !c[k].trim()) err(`"${k}" is required`);
   }
   if (!/^[a-z0-9-]+$/.test(c.id || '')) err('"id" must be lowercase letters, digits and dashes');

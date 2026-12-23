@@ -24,7 +24,7 @@ body:
     id: careers
     attributes:
       label: Careers page
-      description: Leave empty to use the website. Ground stations and space analogs need none.
+      description: Leave empty to use the website. Research labs, ground stations and space analogs need none.
   - type: textarea
     id: description
     attributes:

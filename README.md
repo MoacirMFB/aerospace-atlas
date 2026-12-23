@@ -1,6 +1,6 @@
 # Aerospace Atlas
 
-An open, interactive map of aerospace and space organizations in the US, Canada and Europe: companies, government agencies, universities and nonprofits. Zoom in to find where companies are, click a logo for the website and careers page, filter by type, region, country, state or province, market, orbit, mission, years active, size, stage, role and revenue, and compare two companies side by side.
+An open, interactive map of aerospace and space organizations in North America, Europe and Asia: companies, government agencies, universities and nonprofits. Zoom in to find where companies are, click a logo for the website and careers page, filter by type, region, country, state or province, market, orbit, mission, years active, size, stage, role and revenue, and compare two companies side by side.
 
 **Open the map: https://moacirmfb.github.io/aerospace-atlas/**
 

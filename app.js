@@ -1,7 +1,7 @@
 // Aerospace Atlas: map, filters, search and compare. No build step; data lives in data/*.json.
 const REPO = 'https://github.com/MoacirMFB/aerospace-atlas';
 const STYLE = 'https://tiles.openfreemap.org/styles/dark';
-const HOME = [[-125, 26], [36, 66]]; // North America to eastern Europe
+const HOME = innerWidth < 600 ? [[-125, 26], [36, 66]] : [[-125, -8], [146, 62]]; // California to Japan; a phone is too narrow, so California to Europe
 const MAX_Z = 16, CR = 40, FAN_Z = 11; // CR: logos closer than this many pixels share one group
 const TINT = ['#1D4ED8', '#B91C1C', '#047857', '#6D28D9', '#B45309', '#0E7490', '#BE185D', '#334155'];
 const SIZE_TXT = { Small: 'Small, under 200 staff', Medium: 'Medium, 200 to 2,000', Large: 'Large, 2,000+ staff' };
@@ -48,9 +48,9 @@ const matches = (c, q) => { const ws = words(q); return ws.length > 0 && ws.ever
 // ---------- data ----------
 const [FIELDS, CO, PLACES] = await Promise.all(['data/fields.json', 'data/companies.json', 'data/places.json'].map((u) => fetch(u).then((r) => r.json())));
 // A site's country, region and state or province all come from its city text: "Austin, TX", "Montreal, QC, Canada", "Munich, Germany".
-// PARENT climbs one step: Ontario -> Canada -> North America, Germany -> Western Europe -> Europe.
+// PARENT climbs one step: Ontario -> Canada -> North America, Germany -> Western Europe -> Europe, Japan -> East Asia -> Asia.
 const PLACE_KEYS = ['regions', 'countries', 'states'];
-const PARENT = Object.fromEntries([...Object.values(STATES).map((n) => [n, 'United States']), ...Object.values(PROVINCES).map((n) => [n, 'Canada']), ...Object.entries(PLACES).flatMap(([n, p]) => [[n, p.region], ...(/ Europe$/.test(p.region) ? [[p.region, 'Europe']] : [])])]);
+const PARENT = Object.fromEntries([...Object.values(STATES).map((n) => [n, 'United States']), ...Object.values(PROVINCES).map((n) => [n, 'Canada']), ...Object.entries(PLACES).flatMap(([n, p]) => [[n, p.region], ...(/ Europe$/.test(p.region) ? [[p.region, 'Europe']] : / Asia$|^Caucasus$|^Middle East$/.test(p.region) ? [[p.region, 'Asia']] : [])])]);
 const climb = (n) => { const up = []; for (let x = n; x; x = PARENT[x]) up.push(x); return up; };
 function locate(s) {
   const parts = s.city.split(', '), last = parts.at(-1);
@@ -71,7 +71,7 @@ CO.forEach((c, i) => {
 });
 // Places are worked out from each site's city, so they need no field in the data.
 const used = (key) => [...new Set(CO.flatMap((c) => c[key]))].sort((a, b) => a.localeCompare(b));
-const REGIONS = ['North America', 'Europe', 'Western Europe', 'Northern Europe', 'Southern Europe', 'Central & Eastern Europe'];
+const REGIONS = ['North America', 'Europe', 'Western Europe', 'Northern Europe', 'Southern Europe', 'Central & Eastern Europe', 'Asia', 'East Asia', 'Southeast Asia', 'South Asia', 'Central Asia', 'Caucasus', 'Middle East'];
 FIELDS.splice(1, 0,
   { key: 'regions', label: 'Region', hint: 'any location', options: [...REGIONS, ...used('regions').filter((r) => !REGIONS.includes(r))] },
   { key: 'countries', label: 'Country', hint: 'any location', options: used('countries') },
@@ -108,7 +108,7 @@ const passes = (c) => (!S.text || matches(c, S.text)) && c.sites.some(siteOk) &&
 
 // ---------- logos: the company's own icon, falling back to its initials ----------
 // ponytail: favicon service at view time; drop files in logos/ and set "logo" for crisp ones
-const badLogo = new Set(), goodLogo = new Set();
+const badLogo = new Set(['air-university', 'astrogate-labs', 'beehive-drones', 'calidus', 'creation-space', 'deep-blue-aerospace', 'etherealx', 'geespace', 'ghalam', 'gmf-aeroasia', 'indian-space-association', 'indonesian-aerospace', 'kairospace', 'neo-space-group', 'scd-semiconductor-devices', 'spacesail', 'umw-aerospace', 'wespace-technologies', 'xovian-aerospace', 'xtend']), goodLogo = new Set(); // icons that are the web host's, or white on white
 const logoSrc = (c) => c.logo || `https://www.google.com/s2/favicons?domain=${encodeURIComponent(c.host)}&sz=128`;
 function tile(c, px) {
   const fs = Math.round(px * (c.short.length > 2 ? 0.3 : 0.38));
@@ -343,7 +343,7 @@ const decode = (t, object, keep, west) => {
     geometry: { type: 'MultiPolygon', coordinates: (g.type === 'Polygon' ? [g.arcs] : g.arcs).map((p) => p.map(ring)) },
   }));
 };
-const WORLD_NAME = { Turkey: 'Türkiye' };
+const WORLD_NAME = { Turkey: 'Türkiye', 'Hong Kong': 'China', Macao: 'China' };
 const USED = new Set(CO.flatMap((c) => c.countries));
 async function fetchShapes() {
   const [us, world] = await Promise.all([[SHAPES_URL, SHAPES_SRI], [WORLD_URL, WORLD_SRI]].map(async ([u, integrity]) => (await fetch(u, { integrity })).json()));
@@ -365,7 +365,8 @@ async function loadShapes() {
   try {
     const feats = await fetchShapes();
     await mapReady;
-    shapes = Object.fromEntries(feats.map((f) => [f.properties.name, f.geometry.coordinates.reduce((n, p) => n + polyArea(p), 0)]));
+    shapes = {}; // China comes as three shapes (Hong Kong and Macau are their own), so areas add up
+    for (const f of feats) shapes[f.properties.name] = (shapes[f.properties.name] || 0) + f.geometry.coordinates.reduce((n, p) => n + polyArea(p), 0);
     map.addSource('states', { type: 'geojson', data: { type: 'FeatureCollection', features: feats }, promoteId: 'name' });
     const before = map.getStyle().layers.find((l) => l.type === 'symbol')?.id;
     const hover = ['boolean', ['feature-state', 'hover'], false], on = ['boolean', ['feature-state', 'on'], false];

@@ -20,7 +20,8 @@ for (const [i, c] of companies.entries()) {
   if ((c.short || '').length > 3) err('"short" is at most 3 characters');
   if (c.founded != null && (!Number.isInteger(c.founded) || c.founded < 1000 || c.founded > new Date().getFullYear())) err('"founded" must be a year');
   for (const k of ['website', 'careers', 'logo']) {
-    if (c[k] != null && !/^(https:\/\/|logos\/)/.test(c[k])) err(`"${k}" must start with https:// (or logos/ for a logo)`);
+    // website and careers may be http:// - some state-run sites have no working https
+    if (c[k] != null && !(k === 'logo' ? /^(https:\/\/|logos\/)/ : /^https?:\/\//).test(c[k])) err(`"${k}" must start with ${k === 'logo' ? 'https:// or logos/' : 'http:// or https://'}`);
   }
   for (const f of fields) {
     if (f.derived || (f.key === 'stage' && c.stage == null)) continue;

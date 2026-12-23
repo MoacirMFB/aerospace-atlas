@@ -53,8 +53,8 @@ body:
     id: city
     attributes:
       label: Headquarters city
-      description: US, Canada or Europe.
-      placeholder: Seattle, WA or Montreal, QC, Canada or Munich, Germany
+      description: North America, Europe or Asia.
+      placeholder: Seattle, WA or Montreal, QC, Canada or Munich, Germany or Tokyo, Japan
     validations:
       required: true
   - type: input

@@ -65,6 +65,8 @@ CO.forEach((c, i) => {
   c.years = c.founded ? new Date().getFullYear() - c.founded : null;
   c.age = c.years == null ? null : c.years < 5 ? 'Under 5' : c.years < 10 ? '5 to 10' : c.years < 25 ? '10 to 25' : c.years < 50 ? '25 to 50' : 'Over 50';
   c.host = new URL(c.website).hostname.replace(/^www\./, '');
+  c.wiki = c.host.endsWith('wikipedia.org'); // no site of its own that opens: no Careers button, and initials, not Wikipedia's icon
+  if (c.wiki) delete c.careers;
   c.sites.sort((a, b) => (b.hq ? 1 : 0) - (a.hq ? 1 : 0));
   c.sites.forEach((s, j) => { s.c = c; s.i = j; locate(s); });
   c.states = [...new Set(c.sites.map((s) => s.state).filter(Boolean))];
@@ -114,7 +116,7 @@ const badLogo = new Set(['advanced-instrumentation-and-technology-centre', 'aero
 const logoSrc = (c) => c.logo || `https://www.google.com/s2/favicons?domain=${encodeURIComponent(c.host)}&sz=128`;
 function tile(c, px) {
   const fs = Math.round(px * (c.short.length > 2 ? 0.3 : 0.38));
-  const img = badLogo.has(c.id) ? '' : `<img src="${esc(logoSrc(c))}" alt="" data-co="${esc(c.id)}"${goodLogo.has(c.id) ? ' class="ok"' : ''} referrerpolicy="no-referrer">`;
+  const img = badLogo.has(c.id) || (c.wiki && !c.logo) ? '' : `<img src="${esc(logoSrc(c))}" alt="" data-co="${esc(c.id)}"${goodLogo.has(c.id) ? ' class="ok"' : ''} referrerpolicy="no-referrer">`;
   return `<span class="tile" style="width:${px}px;height:${px}px;color:${c.color};font-size:${fs}px">${esc(c.short)}${img}</span>`;
 }
 const dropLogo = (img) => { badLogo.add(img.dataset.co); img.remove(); };

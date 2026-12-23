@@ -52,7 +52,7 @@ All data is in [`data/companies.json`](data/companies.json), one company per lin
 - `address` (optional): the street line of a site, such as `"1002 Explorer Blvd NW"`. It shows under the city and makes the Google Maps link point at the building. Add one whenever you know it: sites without one sit on their city's point and fan out in a ring when you zoom in.
 - `lat`/`lon`: leave them out and run `node scripts/geocode.mjs` to fill them in from OpenStreetMap, using the address when there is one. Check the result: a city name can match the wrong place.
 - `type`: `Research lab` is for a university lab, group or center, or a research institute. Give it `"parent"`, the id of its university, and the lab's card links back to the university while the university's card lists its labs. It needs no `careers`. `Ground station` is for an antenna site or a network of them. `Radar` is for a radar that watches space or the upper atmosphere. `Space analog` is for a habitat or field site that simulates Moon or Mars missions. For these three, `"parent"` is the operator, and they need no `careers`. `Student & young professional` is for student teams, societies and fellowships; a team's `"parent"` is its university, and it needs no `careers`.
-- `logo` (optional): a file in `logos/`, such as `"logos/acme-space.svg"`. Without it, the map uses the company's website icon, then its initials.
+- `logo` (optional): a file in `logos/`, such as `"logos/acme-space.svg"`. Without it, the map uses the company's website icon, then its initials. An organization whose `website` is a Wikipedia article shows its initials and no Careers button.
 
 Check your change before opening a pull request (the same check runs on every pull request):
 
@@ -67,7 +67,7 @@ The live site is served by GitHub Pages from branch `main`, folder `/ (root)`. E
 ## Credits and notes
 
 - Map: [MapLibre GL JS](https://maplibre.org), tiles from [OpenFreeMap](https://openfreemap.org), data © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors.
-- Some European research labs were found through [Space Atlas](https://spaceatlas.space). Data: Space Atlas (https://spaceatlas.space), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Each lab was then checked on its own website.
+- Some European research labs and Russian organizations were found through [Space Atlas](https://spaceatlas.space). Data: Space Atlas (https://spaceatlas.space), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Each one was then checked on its own website or in Wikipedia.
 - Website icons load from Google's favicon service in the visitor's browser. Add files to `logos/` to avoid that.
 - Company names and logos are trademarks of their owners. They are used only to identify each company and do not imply endorsement. To have a logo removed or corrected, open an issue.
 - Company data is approximate and community-maintained. Corrections are welcome.

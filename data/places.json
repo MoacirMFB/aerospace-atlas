@@ -25,6 +25,7 @@
   "Cyprus": {"code":"cy","region":"Southern Europe","box":[32,34.3,34.4,35.5]},
   "Malta": {"code":"mt","region":"Southern Europe","box":[13.9,35.5,14.9,36.4]},
   "Türkiye": {"code":"tr","region":"Southern Europe","alias":"Turkey","box":[25.4,35.5,45.1,42.4]},
+  "Russia": {"code":"ru","region":"Central & Eastern Europe","alias":"Russian Federation","box":[19.6,41.1,180,82]},
   "Poland": {"code":"pl","region":"Central & Eastern Europe","box":[13.8,48.7,24.4,55.1]},
   "Czechia": {"code":"cz","region":"Central & Eastern Europe","alias":"Czech Republic","box":[11.8,48.3,19.1,51.3]},
   "Slovakia": {"code":"sk","region":"Central & Eastern Europe","box":[16.6,47.5,22.8,49.9]},

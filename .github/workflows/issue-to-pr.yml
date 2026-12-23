@@ -31,7 +31,7 @@ jobs:
           node scripts/from-issue.mjs > "$RUNNER_TEMP/out.txt"
           code=$?
           if [ $code -eq 0 ]; then node scripts/geocode.mjs >> "$RUNNER_TEMP/geo.txt" && node scripts/validate.mjs >> "$RUNNER_TEMP/out.txt" 2>&1; code=$?; fi
-          if grep -q "NOT FOUND" "$RUNNER_TEMP/geo.txt" 2>/dev/null; then echo "- The headquarters city or address could not be found on the map. Check the spelling." >> "$RUNNER_TEMP/out.txt"; code=1; fi
+          if grep -q "NOT FOUND" "$RUNNER_TEMP/geo.txt" 2>/dev/null; then echo "- The city or address could not be found on the map. Check the spelling." >> "$RUNNER_TEMP/out.txt"; code=1; fi
           echo "ok=$([ $code -eq 0 ] && echo yes || echo no)" >> "$GITHUB_OUTPUT"
           exit 0
       - name: Explain what to fix

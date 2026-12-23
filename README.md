@@ -1,6 +1,6 @@
 # Aerospace Atlas
 
-An open, interactive map of aerospace and space organizations in North America, Europe and Asia, plus satellite ground stations, radars and space analog sites worldwide: companies, government agencies, universities and nonprofits. Zoom in to find where companies are, click a logo for the website and careers page, filter by type, region, country, state or province, market, orbit, mission, years active, size, stage, role and revenue, and compare two companies side by side.
+An open, interactive map of aerospace and space organizations in North America, Europe and Asia, plus satellite ground stations, radars and space analog sites worldwide: companies, government agencies, universities, nonprofits, and student and young professional groups. Zoom in to find where companies are, click a logo for the website and careers page, filter by type, region, country, state or province, market, orbit, mission, years active, size, stage, role and revenue, and compare two companies side by side.
 
 **Open the map: https://moacirmfb.github.io/aerospace-atlas/**
 
@@ -28,7 +28,7 @@ Then open http://localhost:8000.
 
 ## Add or fix a company
 
-The easiest way is the [**Add an organization**](../../issues/new?template=add-organization.yml) form (or **Fix an organization** for corrections). After you submit it, a bot checks the answers, places the headquarters on the map and opens a pull request for a maintainer to review. If something is missing, the bot comments on your issue, and you can edit the issue to try again. The map's "Add or fix an organization" link opens these forms.
+The easiest way is the [**Add an organization**](../../issues/new?template=add-organization.yml) form (or **Fix an organization** for corrections). Only the name, website, one line about what they do, type and city are required. After you submit it, a bot checks the answers, places the headquarters on the map and opens a pull request for a maintainer to review. If something is missing, the bot comments on your issue, and you can edit the issue to try again. The map's "Add or fix an organization" link opens these forms.
 
 To edit the data directly instead:
 
@@ -46,12 +46,12 @@ All data is in [`data/companies.json`](data/companies.json), one company per lin
 
 - `short`: 1 to 3 letters, shown when no logo loads.
 - `sites`: every office, factory or launch site; exactly one has `"hq": true`. Write `city` as `"Denver, CO"`, `"Montreal, QC, Canada"` or `"Munich, Germany"`. The country, region and state filters read it. Countries and their regions are in [`data/places.json`](data/places.json).
-- `size`: Small (under 200 staff), Medium (200 to 2,000), Large (2,000+).
-- `revenue`: an estimate band, or `Not public`.
+- `size` (optional): Small (under 200 staff), Medium (200 to 2,000), Large (2,000+).
+- `revenue` (optional): an estimate band, or `Not public`.
 - Years active is computed from `founded`; do not add it. Leave `founded` and `stage` out when you don't know them, as for many companies found through federal research awards; they then skip the age and stage filters.
 - `address` (optional): the street line of a site, such as `"1002 Explorer Blvd NW"`. It shows under the city and makes the Google Maps link point at the building. Add one whenever you know it: sites without one sit on their city's point and fan out in a ring when you zoom in.
 - `lat`/`lon`: leave them out and run `node scripts/geocode.mjs` to fill them in from OpenStreetMap, using the address when there is one. Check the result: a city name can match the wrong place.
-- `type`: `Research lab` is for a university lab, group or center. Give it `"parent"`, the id of its university, and the lab's card links back to the university while the university's card lists its labs. It needs no `careers`. `Ground station` is for an antenna site or a network of them. `Radar` is for a radar that watches space or the upper atmosphere. `Space analog` is for a habitat or field site that simulates Moon or Mars missions. For these three, `"parent"` is the operator, and they need no `careers`, `size` or `revenue`.
+- `type`: `Research lab` is for a university lab, group or center. Give it `"parent"`, the id of its university, and the lab's card links back to the university while the university's card lists its labs. It needs no `careers`. `Ground station` is for an antenna site or a network of them. `Radar` is for a radar that watches space or the upper atmosphere. `Space analog` is for a habitat or field site that simulates Moon or Mars missions. For these three, `"parent"` is the operator, and they need no `careers`. `Student & young professional` is for student teams, societies and fellowships; a team's `"parent"` is its university, and it needs no `careers`.
 - `logo` (optional): a file in `logos/`, such as `"logos/acme-space.svg"`. Without it, the map uses the company's website icon, then its initials.
 
 Check your change before opening a pull request (the same check runs on every pull request):

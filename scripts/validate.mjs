@@ -11,8 +11,8 @@ const ids = new Set();
 for (const [i, c] of companies.entries()) {
   const at = `#${i} ${c.name || '(no name)'}`;
   const err = (msg) => errors.push(`${at}: ${msg}`);
-  const station = /^(Ground station|Radar|Space analog)$/.test(c.type); // a place, not an employer: careers, size and revenue are optional; labs need no careers either
-  for (const k of ['id', 'name', 'short', 'website', ...(station || c.type === 'Research lab' ? [] : ['careers']), 'description']) {
+  const noCareers = /^(Research lab|Ground station|Radar|Space analog|Student & young professional)$/.test(c.type);
+  for (const k of ['id', 'name', 'short', 'website', ...(noCareers ? [] : ['careers']), 'description']) {
     if (typeof c[k] !== 'string' || !c[k].trim()) err(`"${k}" is required`);
   }
   if (!/^[a-z0-9-]+$/.test(c.id || '')) err('"id" must be lowercase letters, digits and dashes');
@@ -25,7 +25,7 @@ for (const [i, c] of companies.entries()) {
     if (c[k] != null && !(k === 'logo' ? /^(https:\/\/|logos\/)/ : /^https?:\/\//).test(c[k])) err(`"${k}" must start with ${k === 'logo' ? 'https:// or logos/' : 'http:// or https://'}`);
   }
   for (const f of fields) {
-    if (f.derived || (c[f.key] == null && (f.key === 'stage' || (station && /^(size|revenue)$/.test(f.key))))) continue;
+    if (f.derived || (c[f.key] == null && /^(size|stage|revenue)$/.test(f.key))) continue;
     const v = c[f.key];
     const list = Array.isArray(v) ? v : [v];
     if (!Array.isArray(v) && typeof v !== 'string') { err(`"${f.key}" is required`); continue; }

@@ -1,35 +1,27 @@
 name: Add an organization
-description: Put a company, lab, university or agency on the map. A maintainer reviews it before it goes live.
+description: Five answers put it on the map.
 title: "Add: "
 labels: ["new-organization"]
 body:
-  - type: markdown
-    attributes:
-      value: Fill in what you know. When you submit, a bot turns this into a change to the map and a maintainer reviews it. You can edit this issue later to correct anything.
   - type: input
     id: name
     attributes:
       label: Name
-      placeholder: Stellerian
+      placeholder: "Acme Space"
     validations:
       required: true
   - type: input
     id: website
     attributes:
       label: Website
-      placeholder: https://www.example.com
+      placeholder: "acme.space"
     validations:
       required: true
   - type: input
-    id: careers
-    attributes:
-      label: Careers page
-      description: Leave empty to use the website. Research labs, ground stations, radars and space analogs need none.
-  - type: textarea
     id: description
     attributes:
       label: What they do
-      description: One sentence, under 200 characters.
+      placeholder: "Builds small satellites for weather data."
     validations:
       required: true
   - type: dropdown
@@ -44,108 +36,116 @@ body:
         - "Ground station"
         - "Radar"
         - "Space analog"
+        - "Student & young professional"
         - "Nonprofit"
     validations:
       required: true
   - type: input
-    id: parent
-    attributes:
-      label: Part of
-      description: For a research lab, the university or agency it belongs to, as named on the map.
-  - type: input
     id: city
     attributes:
-      label: Headquarters city
-      description: North America, Europe or Asia.
-      placeholder: Seattle, WA or Montreal, QC, Canada or Munich, Germany or Tokyo, Japan
+      label: City
+      placeholder: "Seattle, WA or Montreal, QC, Canada or Munich, Germany"
     validations:
       required: true
+  - type: markdown
+    attributes:
+      value: "### Optional"
   - type: input
     id: address
     attributes:
-      label: Headquarters street address
-      description: Optional. Leave empty for a home office.
+      label: Street address
   - type: textarea
     id: sites
     attributes:
-      label: Other locations
-      description: One per line, written like the headquarters city.
+      label: Other cities
+      description: "One per line."
+  - type: input
+    id: careers
+    attributes:
+      label: Careers page
+  - type: input
+    id: parent
+    attributes:
+      label: Part of
+      placeholder: "The university or organization that runs it"
   - type: input
     id: founded
     attributes:
       label: Year founded
-  - type: checkboxes
+      placeholder: "2019"
+  - type: dropdown
     id: markets
     attributes:
       label: Market
+      multiple: true
       options:
-        - label: "Launch"
-        - label: "Spacecraft"
-        - label: "Earth observation"
-        - label: "Telecom"
-        - label: "Human spaceflight"
-        - label: "In-space services"
-        - label: "Propulsion & parts"
-        - label: "Ground & software"
-        - label: "Aviation"
-        - label: "Defense"
-        - label: "Advisory"
-  - type: checkboxes
+        - "Launch"
+        - "Spacecraft"
+        - "Earth observation"
+        - "Telecom"
+        - "Human spaceflight"
+        - "In-space services"
+        - "Propulsion & parts"
+        - "Ground & software"
+        - "Aviation"
+        - "Defense"
+        - "Advisory"
+  - type: dropdown
     id: orbits
     attributes:
       label: Where they fly
+      multiple: true
       options:
-        - label: "Airspace"
-        - label: "Suborbital"
-        - label: "VLEO"
-        - label: "LEO"
-        - label: "MEO"
-        - label: "GEO"
-        - label: "Cislunar"
-        - label: "Lunar surface"
-        - label: "Deep space"
-  - type: checkboxes
+        - "Airspace"
+        - "Suborbital"
+        - "VLEO"
+        - "LEO"
+        - "MEO"
+        - "GEO"
+        - "Cislunar"
+        - "Lunar surface"
+        - "Deep space"
+  - type: dropdown
     id: missions
     attributes:
       label: Mission
+      multiple: true
       options:
-        - label: "Commercial"
-        - label: "Military"
-        - label: "Science"
-  - type: checkboxes
+        - "Commercial"
+        - "Military"
+        - "Science"
+  - type: dropdown
     id: industry
     attributes:
       label: Industry
-      description: Upstream builds or launches things that fly. Downstream uses data or services from space.
+      multiple: true
       options:
-        - label: "Upstream"
-        - label: "Downstream"
-  - type: checkboxes
+        - "Upstream"
+        - "Downstream"
+  - type: dropdown
     id: roles
     attributes:
       label: Role
+      multiple: true
       options:
-        - label: "Prime contractor"
-        - label: "Supplier"
-        - label: "Operator"
-        - label: "Advisor / research"
+        - "Prime contractor"
+        - "Supplier"
+        - "Operator"
+        - "Advisor / research"
   - type: dropdown
     id: size
     attributes:
       label: Size
-      description: Staff under 200 is Small, 200 to 2,000 is Medium, over 2,000 is Large.
+      description: "Small: under 200 staff. Medium: 200 to 2,000. Large: over 2,000."
       options:
         - "Small"
         - "Medium"
         - "Large"
-    validations:
-      required: true
   - type: dropdown
     id: stage
     attributes:
       label: Stage
       options:
-        - "Not sure"
         - "Startup"
         - "Established"
   - type: dropdown
@@ -158,8 +158,3 @@ body:
         - "$0.5B–5B"
         - "$5B+"
         - "Not public"
-  - type: textarea
-    id: source
-    attributes:
-      label: Where this comes from
-      description: A link that backs up the details, if the website does not.

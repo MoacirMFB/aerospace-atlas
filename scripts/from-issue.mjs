@@ -19,7 +19,7 @@ for (const block of (process.env.ISSUE_BODY || '').replace(/\r/g, '').split(/^##
 }
 const label = (key) => fields.find((f) => f.key === key).label;
 const text = (l) => (answers[l] || '').trim();
-const checked = (l) => [...(answers[l] || '').matchAll(/^- \[[xX]\] (.+)$/gm)].map((m) => m[1].trim());
+const picked = (l) => text(l).split(', ').filter(Boolean); // a dropdown with several answers comes as "A, B"
 
 const problems = [];
 const need = (ok, msg) => { if (!ok) problems.push(msg); };
@@ -28,19 +28,19 @@ const norm = (s) => plain(s).toLowerCase().replace(/[^a-z0-9]/g, '');
 const host = (u) => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch { return ''; } };
 
 const name = text('Name').slice(0, 80);
-const website = text('Website');
+const url = (l) => { const v = text(l); return !v || /^https?:\/\//i.test(v) ? v : 'https://' + v; }; // acme.space is enough
+const website = url('Website');
 const description = text('What they do').replace(/\s+/g, ' ');
 const type = text('Type');
-const careers = text('Careers page') || (/^(Research lab|Ground station|Radar|Space analog)$/.test(type) ? undefined : website);
-const city = text('Headquarters city');
-const address = text('Headquarters street address');
+const careers = url('Careers page') || (/^(Research lab|Ground station|Radar|Space analog|Student & young professional)$/.test(type) ? undefined : website);
+const city = text('City');
+const address = text('Street address');
 const founded = text('Year founded');
-const stage = text('Stage');
-const other = text('Other locations').split('\n').map((s) => s.trim()).filter(Boolean);
+const other = text('Other cities').split('\n').map((s) => s.trim()).filter(Boolean);
 
 need(name, 'Name is empty.');
-need(/^https:\/\/[^\s]+\.[^\s]+$/.test(website), 'Website must be a full address that starts with https://');
-need(careers === undefined || /^https:\/\/[^\s]+$/.test(careers), 'Careers page must start with https://');
+need(/^https?:\/\/[^\s]+\.[^\s]+$/.test(website), 'Website must be a web address such as acme.space.');
+need(careers === undefined || /^https?:\/\/[^\s]+$/.test(careers), 'Careers page must be a web address.');
 need(description.length >= 10 && description.length <= 220, 'What they do must be one sentence of 10 to 220 characters.');
 need(opts.type.includes(type), `Type must be one of: ${opts.type.join(', ')}.`);
 for (const c of [city, ...other]) need(placeOf(c), `"${c || '(empty)'}" should look like Seattle, WA or Montreal, QC, Canada or Munich, Germany.`);
@@ -57,11 +57,9 @@ if (text('Part of')) {
 }
 
 const pick = (key, many) => {
-  const v = many ? checked(label(key)) : text(label(key));
-  const list = many ? v : [v];
+  const list = picked(label(key)).filter((x) => x !== 'None'); // GitHub sends "None" for an empty dropdown
   for (const x of list) need(opts[key].includes(x), `${label(key)} has an unknown value "${x}".`);
-  if (many) need(v.length, `Pick at least one ${label(key)}.`);
-  return v;
+  return many ? list : list[0];
 };
 const entry = {
   name,
@@ -77,8 +75,8 @@ const entry = {
   industry: pick('industry', true),
   roles: pick('roles', true),
   size: pick('size', false),
-  ...(opts.stage.includes(stage) ? { stage } : {}),
-  revenue: text(label('revenue')) ? pick('revenue', false) : 'Not public',
+  stage: pick('stage', false),
+  revenue: pick('revenue', false),
   sites: [{ city, ...(address ? { address } : {}), hq: true }, ...other.filter((c) => c !== city).map((c) => ({ city: c }))],
 };
 

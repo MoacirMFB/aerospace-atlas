@@ -68,5 +68,22 @@
   "Oman": {"code":"om","region":"Middle East","box":[51.9,16.6,60,26.6]},
   "Jordan": {"code":"jo","region":"Middle East","box":[34.9,29.1,39.4,33.4]},
   "Lebanon": {"code":"lb","region":"Middle East","box":[35,33,36.7,34.7]},
-  "Iraq": {"code":"iq","region":"Middle East","box":[38.7,29,48.7,37.4]}
+  "Iraq": {"code":"iq","region":"Middle East","box":[38.7,29,48.7,37.4]},
+  "Greenland": {"code":"gl","region":"North America","box":[-74,59,-11,84]},
+  "Mexico": {"code":"mx","region":"North America","box":[-119,14,-86,33]},
+  "Curaçao": {"code":"cw","region":"North America","alias":"Caribbean","box":[-69.3,11.9,-68.6,12.5]},
+  "Argentina": {"code":"ar","region":"South America","box":[-74,-56,-53,-21]},
+  "Brazil": {"code":"br","region":"South America","alias":"Brasil","box":[-75,-34,-28,6]},
+  "Chile": {"code":"cl","region":"South America","box":[-76,-56,-66,-17]},
+  "South Africa": {"code":"za","region":"Africa","box":[16,-35,33,-22]},
+  "Ghana": {"code":"gh","region":"Africa","box":[-4,4,2,12]},
+  "Mauritius": {"code":"mu","region":"Africa","box":[56,-21,64,-10]},
+  "Rwanda": {"code":"rw","region":"Africa","box":[28,-3,31,-1]},
+  "Australia": {"code":"au","region":"Oceania","box":[112,-44,154,-10]},
+  "New Zealand": {"code":"nz","region":"Oceania","alias":"NZ Aotearoa","box":[166,-48,179,-34]},
+  "Guam": {"code":"gu","region":"Oceania","box":[144,13,145,14]},
+  "British Indian Ocean Territory": {"code":"io","region":"South Asia","alias":"Diego Garcia BIOT","box":[71,-8,73,-5]},
+  "Antarctica": {"code":"aq","region":"Antarctica","box":[-180,-90,180,-60]},
+  "Morocco": {"code":"ma","region":"Africa","box":[-18,21,-1,36]},
+  "Colombia": {"code":"co","region":"South America","box":[-82,-5,-66,14]}
 }

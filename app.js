@@ -12,6 +12,8 @@ const IS_MAC = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent)
 
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]);
+const rank = (c) => SIZE_RANK[c.size] || 0;
+const hqOf = (c, s) => s.hq && !/^(Ground station|Space analog)$/.test(c.type); // these are sites, with no headquarters
 const vals = (c, key) => (Array.isArray(c[key]) ? c[key] : [c[key]]);
 const ICON = {
   x: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>',
@@ -37,7 +39,7 @@ const SYN = {
   Defense: 'military missile missiles weapons hypersonic national security', Advisory: 'consulting consultant research policy analysis',
   Airspace: 'atmosphere stratosphere', VLEO: 'very low earth orbit', LEO: 'low earth orbit', MEO: 'medium earth orbit gps navigation', GEO: 'geostationary geosynchronous',
   Cislunar: 'moon lunar orbit', 'Lunar surface': 'moon lunar lander rover', 'Deep space': 'mars asteroid planetary interplanetary', Suborbital: 'sounding rocket',
-  Government: 'agency federal gov government military', Academia: 'university college school academic', 'Research lab': 'university lab laboratory research group academic', Nonprofit: 'non-profit association society foundation',
+  Government: 'agency federal gov government military', Academia: 'university college school academic', 'Research lab': 'university lab laboratory research group academic', 'Ground station': 'ground stations earth station teleport antenna dish tracking downlink gateway ttc', 'Space analog': 'space analogs analogue mars moon habitat simulation simulated analog astronaut mission isolation', Nonprofit: 'non-profit association society foundation',
   'Prime contractor': 'prime contractor', 'Advisor / research': 'advisor consultant research lab',
 };
 const words = (t) => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').split(/[^a-z0-9&+]+/).filter(Boolean);
@@ -50,7 +52,7 @@ const [FIELDS, CO, PLACES] = await Promise.all(['data/fields.json', 'data/compan
 // A site's country, region and state or province all come from its city text: "Austin, TX", "Montreal, QC, Canada", "Munich, Germany".
 // PARENT climbs one step: Ontario -> Canada -> North America, Germany -> Western Europe -> Europe, Japan -> East Asia -> Asia.
 const PLACE_KEYS = ['regions', 'countries', 'states'];
-const PARENT = Object.fromEntries([...Object.values(STATES).map((n) => [n, 'United States']), ...Object.values(PROVINCES).map((n) => [n, 'Canada']), ...Object.entries(PLACES).flatMap(([n, p]) => [[n, p.region], ...(/ Europe$/.test(p.region) ? [[p.region, 'Europe']] : / Asia$|^Caucasus$|^Middle East$/.test(p.region) ? [[p.region, 'Asia']] : [])])]);
+const PARENT = Object.fromEntries([...Object.values(STATES).map((n) => [n, 'United States']), ...Object.values(PROVINCES).map((n) => [n, 'Canada']), ...Object.entries(PLACES).flatMap(([n, p]) => [[n, p.region === n ? '' : p.region], ...(/ Europe$/.test(p.region) ? [[p.region, 'Europe']] : / Asia$|^Caucasus$|^Middle East$/.test(p.region) ? [[p.region, 'Asia']] : [])])]);
 const climb = (n) => { const up = []; for (let x = n; x; x = PARENT[x]) up.push(x); return up; };
 function locate(s) {
   const parts = s.city.split(', '), last = parts.at(-1);
@@ -71,7 +73,7 @@ CO.forEach((c, i) => {
 });
 // Places are worked out from each site's city, so they need no field in the data.
 const used = (key) => [...new Set(CO.flatMap((c) => c[key]))].sort((a, b) => a.localeCompare(b));
-const REGIONS = ['North America', 'Europe', 'Western Europe', 'Northern Europe', 'Southern Europe', 'Central & Eastern Europe', 'Asia', 'East Asia', 'Southeast Asia', 'South Asia', 'Central Asia', 'Caucasus', 'Middle East'];
+const REGIONS = ['North America', 'Europe', 'Western Europe', 'Northern Europe', 'Southern Europe', 'Central & Eastern Europe', 'Asia', 'East Asia', 'Southeast Asia', 'South Asia', 'Central Asia', 'Caucasus', 'Middle East', 'Africa', 'South America', 'Oceania'];
 FIELDS.splice(1, 0,
   { key: 'regions', label: 'Region', hint: 'any location', options: [...REGIONS, ...used('regions').filter((r) => !REGIONS.includes(r))] },
   { key: 'countries', label: 'Country', hint: 'any location', options: used('countries') },
@@ -84,7 +86,7 @@ CO.forEach((c) => {
   c.hay = [...new Set(words([c.name, c.description, c.description.replace(/['’]/g, ''), c.host, ...v, ...v.map((x) => SYN[x] || ''), ...c.sites.map((s) => s.city), ...c.regions, ...c.countries.flatMap((x) => [x, PLACES[x].alias || '']), ...c.states.map((x) => ABBR[x])].join(' ')))];
 });
 const BY = Object.fromEntries(CO.map((c) => [c.id, c]));
-// A research lab can name its university as "parent"; the university's card lists its labs.
+// A research lab, ground station or space analog can name its university or operator as "parent"; that card lists them.
 const LABS = {};
 for (const c of CO) if (c.parent) (LABS[c.parent] ??= []).push(c);
 for (const l of Object.values(LABS)) l.sort((a, b) => a.name.localeCompare(b.name));
@@ -108,7 +110,7 @@ const passes = (c) => (!S.text || matches(c, S.text)) && c.sites.some(siteOk) &&
 
 // ---------- logos: the company's own icon, falling back to its initials ----------
 // ponytail: favicon service at view time; drop files in logos/ and set "logo" for crisp ones
-const badLogo = new Set(['air-university', 'astrogate-labs', 'autonomous-vehicles-laboratory', 'beehive-drones', 'calidus', 'computational-wave-mechanics-laboratory', 'creation-space', 'deep-blue-aerospace', 'etherealx', 'extreme-environments-and-impact-laboratory', 'geespace', 'ghalam', 'gmf-aeroasia', 'guidance-control-and-decision-systems-laboratory', 'hkust-aerial-robotics-group', 'hypersonic-and-rarefied-flow-laboratory', 'imems-group', 'indian-space-association', 'indonesian-aerospace', 'itoh-laboratory-utokyo', 'jet-propulsion-laboratory-konkuk', 'kairospace', 'laboratory-for-information-and-control-systems', 'low-speed-experimental-aerodynamics-laboratory', 'measurement-robotics-and-diagnostic-ai-laboratory', 'neo-space-group', 'scd-semiconductor-devices', 'space-mobility-and-robotics-laboratory', 'spacesail', 'structure-mechanics-research-group', 'teramoto-okamoto-laboratory', 'umw-aerospace', 'wespace-technologies', 'xovian-aerospace', 'xtend']), goodLogo = new Set(); // icons that are the web host's, or white on white
+const badLogo = new Set(['air-university', 'andover-earth-station', 'aquarius-reef-base', 'astrogate-labs', 'autonomous-vehicles-laboratory', 'beehive-drones', 'burum-ground-station', 'calidus', 'chill-ice', 'computational-wave-mechanics-laboratory', 'concordia-station', 'creation-space', 'd-mars', 'deep-blue-aerospace', 'desert-rats', 'esa-optical-ground-station', 'espacio-lejano-station', 'etherealx', 'extreme-environments-and-impact-laboratory', 'geespace', 'ghalam', 'ghana-satellite-earth-station', 'gmf-aeroasia', 'goldstone-deep-space-communications-complex', 'guidance-control-and-decision-systems-laboratory', 'habitat-marte', 'hadees-c', 'hi-seas', 'hkust-aerial-robotics-group', 'hypersonic-and-rarefied-flow-laboratory', 'imems-group', 'indian-deep-space-network', 'indian-space-association', 'indonesian-aerospace', 'inuvik-satellite-station-facility', 'issus-aussaguel-station', 'itoh-laboratory-utokyo', 'jet-propulsion-laboratory-konkuk', 'jiamusi-deep-space-station', 'kairospace', 'laboratory-for-information-and-control-systems', 'longonot-earth-station', 'low-speed-experimental-aerodynamics-laboratory', 'lunar-palace-1', 'madrid-deep-space-communications-complex', 'mars-base-1', 'measurement-robotics-and-diagnostic-ai-laboratory', 'monsaraz-mars-analog-habitat', 'neo-space-group', 'raisting-earth-station', 'roaring-creek-station', 'santa-paula-teleport', 'satellite-control-network', 'scd-semiconductor-devices', 'sintra-satellite-center', 'southbury-teleport', 'space-mobility-and-robotics-laboratory', 'spacesail', 'structure-mechanics-research-group', 'subic-bay-space-center', 'svalbard-satellite-station', 'talibabad-satellite-ground-station', 'tanum-teleport', 'teramoto-okamoto-laboratory', 'troll-satellite-station', 'tromso-satellite-station', 'umw-aerospace', 'usingen-ground-station', 'warkworth-satellite-earth-station', 'wespace-technologies', 'xovian-aerospace', 'xtend']), goodLogo = new Set(); // icons that are the web host's, or white on white
 const logoSrc = (c) => c.logo || `https://www.google.com/s2/favicons?domain=${encodeURIComponent(c.host)}&sz=128`;
 function tile(c, px) {
   const fs = Math.round(px * (c.short.length > 2 ? 0.3 : 0.38));
@@ -212,7 +214,7 @@ function single(s, x, y, on, labels) {
   return {
     key: (on ? 'on:' : 's:') + c.id + ':' + s.i, x, y, z: on ? 8 : s.hq ? 4 : 2, op: S.sel && !on ? 0.4 : 1,
     cls: 'mk' + (s.hq ? '' : ' st') + (on ? ' on' : '') + (labels ? ' lb' : ''), act: 'sel', id: c.id, i: s.i,
-    aria: `${c.name}, ${s.city}${s.hq ? ', headquarters' : ''}`,
+    aria: `${c.name}, ${s.city}${hqOf(c, s) ? ', headquarters' : ''}`,
     html: tile(c, s.hq ? 34 : 26) + `<span class="lbl">${esc(s.hq ? c.name : c.name + ' · ' + s.city.split(',')[0])}</span>`,
   };
 }
@@ -229,7 +231,7 @@ function drawMarkers() {
       if (p.x > -60 && p.x < w + 60 && p.y > -60 && p.y < h + 60) pts.push({ s, c, x: p.x, y: p.y });
     }
   }
-  pts.sort((a, b) => (!!b.s.hq - !!a.s.hq) || (SIZE_RANK[b.c.size] - SIZE_RANK[a.c.size]));
+  pts.sort((a, b) => (!!b.s.hq - !!a.s.hq) || (rank(b.c) - rank(a.c)));
   // sites with no street address yet share their city's point; zoomed in, fan them out in a ring so each logo shows
   if (map.getZoom() >= FAN_Z) {
     const same = {};
@@ -262,7 +264,7 @@ function drawMarkers() {
     const p = map.project(S.pop.at);
     want.push({
       key: 'pop:' + S.pop.sites.map((s) => s.c.id + s.i).join(), x: p.x, y: p.y, z: 40, op: 1, cls: 'pop', tag: 'div', shift: ' translate(-50%, 30px)',
-      html: `<p>${S.pop.sites.length} locations here</p>` + S.pop.sites.map((s) => `<button class="row hv" data-act="sel" data-id="${esc(s.c.id)}">${tile(s.c, 28)}<span><strong>${esc(s.c.name)}</strong><small>${esc(s.city)}${s.hq ? ' · HQ' : ''}</small></span></button>`).join(''),
+      html: `<p>${S.pop.sites.length} locations here</p>` + S.pop.sites.map((s) => `<button class="row hv" data-act="sel" data-id="${esc(s.c.id)}">${tile(s.c, 28)}<span><strong>${esc(s.c.name)}</strong><small>${esc(s.city)}${hqOf(s.c, s) ? ' · HQ' : ''}</small></span></button>`).join(''),
     });
   }
 
@@ -343,7 +345,7 @@ const decode = (t, object, keep, west) => {
     geometry: { type: 'MultiPolygon', coordinates: (g.type === 'Polygon' ? [g.arcs] : g.arcs).map((p) => p.map(ring)) },
   }));
 };
-const WORLD_NAME = { Turkey: 'Türkiye', 'Hong Kong': 'China', Macao: 'China' };
+const WORLD_NAME = { Turkey: 'Türkiye', 'Hong Kong': 'China', Macao: 'China', 'Br. Indian Ocean Ter.': 'British Indian Ocean Territory' };
 const USED = new Set(CO.flatMap((c) => c.countries));
 async function fetchShapes() {
   const [us, world] = await Promise.all([[SHAPES_URL, SHAPES_SRI], [WORLD_URL, WORLD_SRI]].map(async ([u, integrity]) => (await fetch(u, { integrity })).json()));
@@ -582,7 +584,7 @@ const SORTS = {
   az: (a, b) => a.name.localeCompare(b.name), za: (a, b) => b.name.localeCompare(a.name),
   new: (a, b) => (b.founded || 0) - (a.founded || 0) || a.name.localeCompare(b.name), old: (a, b) => (a.founded || 9999) - (b.founded || 9999) || a.name.localeCompare(b.name),
   sites: (a, b) => b.sites.filter(siteOk).length - a.sites.filter(siteOk).length || a.name.localeCompare(b.name),
-  big: (a, b) => SIZE_RANK[b.size] - SIZE_RANK[a.size] || a.name.localeCompare(b.name),
+  big: (a, b) => rank(b) - rank(a) || a.name.localeCompare(b.name),
   state: (a, b) => stateOf(a).localeCompare(stateOf(b)) || a.name.localeCompare(b.name),
 };
 const stateOf = (c) => { const s = c.sites.find(siteOk) || c.sites[0]; return s.state || s.country; };
@@ -647,20 +649,20 @@ function render() {
   if (sel) {
     const other = S.cmp.find((id) => id !== sel.id);
     const cmpLabel = S.cmp.includes(sel.id) ? 'Remove from compare' : other ? `Compare with ${BY[other].name}` : 'Add to compare';
-    const facts = [...(sel.type === 'Company' ? [['Size', SIZE_TXT[sel.size]], ['Revenue (est.)', sel.revenue], ...(sel.stage ? [['Stage', sel.stage]] : [])] : [['Type', sel.type], ['Size', SIZE_TXT[sel.size]]]), ['Role', sel.roles.join(', ')], ['Where they fly', sel.orbits.join(', ') || 'Not orbit-specific'], ['Mission', sel.missions.join(', ')]];
+    const facts = [...(sel.type === 'Company' ? [['Size', SIZE_TXT[sel.size]], ['Revenue (est.)', sel.revenue], ...(sel.stage ? [['Stage', sel.stage]] : [])] : [['Type', sel.type], ...(sel.size ? [['Size', SIZE_TXT[sel.size]]] : [])]), ['Role', sel.roles.join(', ')], ['Where they fly', sel.orbits.join(', ') || 'Not orbit-specific'], ['Mission', sel.missions.join(', ')]];
     $('#card').setAttribute('aria-label', sel.name);
     $('#card').innerHTML = `<div class="card">
       ${listOn && !S.listShut ? `<button class="link back" data-act="closeSel">${ICON.back}Back to ${active.length} results</button>` : ''}
       <div class="chead">${tile(sel, 52)}<div><h2>${esc(sel.name)}</h2><div class="sub">${esc(sel.sites[0].city)} · ${yearsTxt(sel)}</div></div><button class="x hv" data-act="closeSel" aria-label="Close details" style="align-self:flex-start">${ICON.x}</button></div>
       ${sel.parent ? `<div class="partof">Part of <button class="link" data-act="lgo" data-id="${esc(sel.parent)}">${esc(BY[sel.parent].name)}</button></div>` : ''}
       <div class="desc">${esc(sel.description)}</div>
-      <div class="quick"><button class="qbtn" data-act="goto">${ICON.zoom}Go to company</button>${sel.sites.length > 1 ? `<button class="qbtn" data-act="links">${ICON.links}All ${sel.sites.length} sites</button>` : ''}</div>
+      <div class="quick"><button class="qbtn" data-act="goto">${ICON.zoom}Go to ${{ 'Ground station': 'station', 'Space analog': 'site' }[sel.type] || 'company'}</button>${sel.sites.length > 1 ? `<button class="qbtn" data-act="links">${ICON.links}All ${sel.sites.length} sites</button>` : ''}</div>
       <div class="tags">${sel.markets.map((m) => `<span>${esc(m)}</span>`).join('')}</div>
       <dl class="facts">${facts.map(([k, v]) => `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>
       <div class="stitle">${sel.sites.length === 1 ? 'Location' : sel.sites.length + ' locations'}</div>
-      ${sel.sites.map((s, i) => `<div class="siterow"><button class="site hv" data-act="site" data-i="${i}" aria-label="Zoom to ${esc(s.city)}">${ICON.pin}<span>${esc(s.city)}${s.address ? `<small>${esc(s.address)}</small>` : ''}</span><b>${s.hq ? 'HQ' : ''}</b></button><a class="gmaps hv" href="${esc(mapsUrl(sel, s))}" target="_blank" rel="noopener" aria-label="Open ${esc(sel.name)}, ${esc(s.city)} in Google Maps">${ICON.map}Maps</a></div>`).join('')}
-      ${LABS[sel.id] ? `<div class="stitle">${LABS[sel.id].length} research ${LABS[sel.id].length === 1 ? 'lab' : 'labs'}</div>${LABS[sel.id].map((l) => `<button class="lgo hv" data-act="lgo" data-id="${esc(l.id)}" aria-label="Show ${esc(l.name)}">${tile(l, 28)}<span><strong>${esc(l.name)}</strong><small>${esc(l.markets.join(', '))}</small></span></button>`).join('')}` : ''}
-      <div class="actions"><a class="cta" href="${esc(sel.website)}" target="_blank" rel="noopener">Website ${ICON.ext}</a><a class="cta primary" href="${esc(sel.careers)}" target="_blank" rel="noopener">Careers ${ICON.ext}</a></div>
+      ${sel.sites.map((s, i) => `<div class="siterow"><button class="site hv" data-act="site" data-i="${i}" aria-label="Zoom to ${esc(s.city)}">${ICON.pin}<span>${esc(s.city)}${s.address ? `<small>${esc(s.address)}</small>` : ''}</span><b>${hqOf(sel, s) ? 'HQ' : ''}</b></button><a class="gmaps hv" href="${esc(mapsUrl(sel, s))}" target="_blank" rel="noopener" aria-label="Open ${esc(sel.name)}, ${esc(s.city)} in Google Maps">${ICON.map}Maps</a></div>`).join('')}
+      ${[['Ground station', 'ground station'], ['Space analog', 'space analog'], ['Research lab', 'research lab']].map(([type, label]) => { const kids = (LABS[sel.id] || []).filter((l) => l.type === type); return kids.length ? `<div class="stitle">${kids.length} ${label}${kids.length === 1 ? '' : 's'}</div>${kids.map((l) => `<button class="lgo hv" data-act="lgo" data-id="${esc(l.id)}" aria-label="Show ${esc(l.name)}">${tile(l, 28)}<span><strong>${esc(l.name)}</strong><small>${esc(l.markets.join(', '))}</small></span></button>`).join('')}` : ''; }).join('')}
+      <div class="actions"><a class="cta" href="${esc(sel.website)}" target="_blank" rel="noopener">Website ${ICON.ext}</a>${sel.careers ? `<a class="cta primary" href="${esc(sel.careers)}" target="_blank" rel="noopener">Careers ${ICON.ext}</a>` : ''}</div>
       <button class="cmpbtn" data-act="cmp" data-id="${esc(sel.id)}">${ICON.cmp}${esc(cmpLabel)}</button></div>`;
   }
 
@@ -673,9 +675,9 @@ function render() {
   }
   $('#compare').hidden = !(S.cmpOpen && b);
   if (S.cmpOpen && b) {
-    const rows = [['Type', (c) => c.type], ['Founded', (c) => String(c.founded || 'Unknown')], ['Years active', (c) => (c.years == null ? 'Unknown' : String(c.years))], ['Headquarters', (c) => c.sites[0].city], ['Locations', (c) => String(c.sites.length)], ['Size', (c) => SIZE_TXT[c.size]], ['Revenue (est.)', (c) => c.revenue], ['Stage', (c) => c.stage || 'Unknown'], ['Role', (c) => c.roles.join(', ')], ['Market', (c) => c.markets.join(', ')], ['Where they fly', (c) => c.orbits.join(', ') || 'Not orbit-specific'], ['Mission', (c) => c.missions.join(', ')], ['Industry', (c) => c.industry.join(', ')]];
+    const rows = [['Type', (c) => c.type], ['Founded', (c) => String(c.founded || 'Unknown')], ['Years active', (c) => (c.years == null ? 'Unknown' : String(c.years))], ['Headquarters', (c) => c.sites[0].city], ['Locations', (c) => String(c.sites.length)], ['Size', (c) => SIZE_TXT[c.size] || 'Not listed'], ['Revenue (est.)', (c) => c.revenue || 'Not listed'], ['Stage', (c) => c.stage || 'Unknown'], ['Role', (c) => c.roles.join(', ')], ['Market', (c) => c.markets.join(', ')], ['Where they fly', (c) => c.orbits.join(', ') || 'Not orbit-specific'], ['Mission', (c) => c.missions.join(', ')], ['Industry', (c) => c.industry.join(', ')]];
     const who = (c) => `<div class="who">${tile(c, 56)}<div><strong>${esc(c.name)}</strong><div class="sub">${esc(c.sites[0].city)} · ${yearsTxt(c)}</div></div></div>`;
-    const links = (c) => `<div class="links"><a class="cta" href="${esc(c.website)}" target="_blank" rel="noopener">Website</a><a class="cta primary" href="${esc(c.careers)}" target="_blank" rel="noopener">Careers</a></div>`;
+    const links = (c) => `<div class="links"><a class="cta" href="${esc(c.website)}" target="_blank" rel="noopener">Website</a>${c.careers ? `<a class="cta primary" href="${esc(c.careers)}" target="_blank" rel="noopener">Careers</a>` : ''}</div>`;
     $('#compare').innerHTML = `<div class="dialog cmp" role="dialog" aria-modal="true" aria-label="Compare companies" data-act="noop">
       <button class="x hv" data-act="closeCmp" aria-label="Close compare">${ICON.x}</button>
       <div class="three">${who(a)}<div class="vsmid">vs</div>${who(b)}</div>

@@ -29,9 +29,9 @@ const host = (u) => { try { return new URL(u).hostname.replace(/^www\./, ''); } 
 
 const name = text('Name').slice(0, 80);
 const website = text('Website');
-const careers = text('Careers page') || website;
 const description = text('What they do').replace(/\s+/g, ' ');
 const type = text('Type');
+const careers = text('Careers page') || (/^(Ground station|Space analog)$/.test(type) ? undefined : website);
 const city = text('Headquarters city');
 const address = text('Headquarters street address');
 const founded = text('Year founded');
@@ -40,7 +40,7 @@ const other = text('Other locations').split('\n').map((s) => s.trim()).filter(Bo
 
 need(name, 'Name is empty.');
 need(/^https:\/\/[^\s]+\.[^\s]+$/.test(website), 'Website must be a full address that starts with https://');
-need(/^https:\/\/[^\s]+$/.test(careers), 'Careers page must start with https://');
+need(careers === undefined || /^https:\/\/[^\s]+$/.test(careers), 'Careers page must start with https://');
 need(description.length >= 10 && description.length <= 220, 'What they do must be one sentence of 10 to 220 characters.');
 need(opts.type.includes(type), `Type must be one of: ${opts.type.join(', ')}.`);
 for (const c of [city, ...other]) need(placeOf(c), `"${c || '(empty)'}" should look like Seattle, WA or Montreal, QC, Canada or Munich, Germany.`);

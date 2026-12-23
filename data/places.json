@@ -1,5 +1,5 @@
 {
-  "United States": {"code":"us","region":"North America","alias":"USA US America","box":[-180,13,-64,72]},
+  "United States": {"code":"us","region":"North America","alias":"USA US America","box":[-188,13,-64,72]},
   "Canada": {"code":"ca","region":"North America","box":[-141.3,41.4,-52.4,83.4]},
   "United Kingdom": {"code":"gb","region":"Western Europe","alias":"UK GB Britain England Scotland Wales","box":[-8.4,49.7,2,61.1]},
   "Ireland": {"code":"ie","region":"Western Europe","box":[-10.7,51.2,-5.7,55.7]},
@@ -85,5 +85,12 @@
   "British Indian Ocean Territory": {"code":"io","region":"South Asia","alias":"Diego Garcia BIOT","box":[71,-8,73,-5]},
   "Antarctica": {"code":"aq","region":"Antarctica","box":[-180,-90,180,-60]},
   "Morocco": {"code":"ma","region":"Africa","box":[-18,21,-1,36]},
-  "Colombia": {"code":"co","region":"South America","box":[-82,-5,-66,14]}
+  "Colombia": {"code":"co","region":"South America","box":[-82,-5,-66,14]},
+  "Costa Rica": {"code":"cr","region":"North America","box":[-86.1,8,-82.5,11.3]},
+  "Marshall Islands": {"code":"mh","region":"Oceania","alias":"Kwajalein","box":[160,4,173,15]},
+  "French Polynesia": {"code":"pf","region":"Oceania","alias":"Tahiti","box":[-155,-28,-134,-7]},
+  "Falkland Islands": {"code":"fk","region":"South America","alias":"Malvinas","box":[-61.5,-52.6,-57.5,-51]},
+  "French Southern Territories": {"code":"tf","region":"Africa","alias":"Kerguelen","box":[50,-50.1,78,-37]},
+  "Ascension Island": {"code":"sh","region":"Africa","alias":"Saint Helena","box":[-14.5,-8.1,-14.2,-7.8]},
+  "Peru": {"code":"pe","region":"South America","box":[-81.4,-18.4,-68.6,0]}
 }

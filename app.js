@@ -89,7 +89,7 @@ CO.forEach((c) => {
   c.hay = [...new Set(words([c.name, c.description, c.description.replace(/['’]/g, ''), c.host, ...v, ...v.map((x) => SYN[x] || ''), ...c.sites.map((s) => s.city), ...c.regions, ...c.countries.flatMap((x) => [x, PLACES[x].alias || '']), ...c.states.map((x) => ABBR[x])].join(' ')))];
 });
 const BY = Object.fromEntries(CO.map((c) => [c.id, c]));
-// A lab, ground station, radar, space analog or foreign branch can name its university, operator or main company as "parent"; that card lists them.
+// A lab, ground station, radar, space analog or subsidiary can name its university, operator or main company as "parent"; that card lists them.
 const LABS = {};
 for (const c of CO) if (c.parent) (LABS[c.parent] ??= []).push(c);
 for (const l of Object.values(LABS)) l.sort((a, b) => a.name.localeCompare(b.name));
@@ -676,7 +676,7 @@ function render() {
       <dl class="facts">${facts.map(([k, v]) => `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>
       <div class="stitle">${sel.sites.length === 1 ? 'Location' : sel.sites.length + ' locations'}</div>
       ${sel.sites.map((s, i) => `<div class="siterow"><button class="site hv" data-act="site" data-i="${i}" aria-label="Zoom to ${esc(s.city)}">${ICON.pin}<span>${esc(s.city)}${s.address ? `<small>${esc(s.address)}</small>` : ''}</span><b>${hqOf(sel, s) ? 'HQ' : ''}</b></button><a class="gmaps hv" href="${esc(mapsUrl(sel, s))}" target="_blank" rel="noopener" aria-label="Open ${esc(sel.name)}, ${esc(s.city)} in Google Maps">${ICON.map}Maps</a></div>`).join('')}
-      ${[['Company', 'branch'], ['Ground station', 'ground station'], ['Radar', 'radar'], ['Space analog', 'space analog'], ['Research lab', 'research lab'], ['Student & young professional', 'student group']].map(([type, label]) => { const kids = (LABS[sel.id] || []).filter((l) => l.type === type); return kids.length ? `<div class="stitle">${kids.length} ${label}${kids.length === 1 ? '' : label === 'branch' ? 'es' : 's'}</div>${kids.map((l) => `<button class="lgo hv" data-act="lgo" data-id="${esc(l.id)}" aria-label="Show ${esc(l.name)}">${tile(l, 28)}<span><strong>${esc(l.name)}</strong><small>${esc(label === 'branch' ? l.sites[0].city : l.markets.join(', '))}</small></span></button>`).join('')}` : ''; }).join('')}
+      ${[['Company', 'subsidiary'], ['Ground station', 'ground station'], ['Radar', 'radar'], ['Space analog', 'space analog'], ['Research lab', 'research lab'], ['Student & young professional', 'student group']].map(([type, label]) => { const kids = (LABS[sel.id] || []).filter((l) => l.type === type); return kids.length ? `<div class="stitle">${kids.length} ${kids.length === 1 ? label : label.replace(/y$/, 'ie') + 's'}</div>${kids.map((l) => `<button class="lgo hv" data-act="lgo" data-id="${esc(l.id)}" aria-label="Show ${esc(l.name)}">${tile(l, 28)}<span><strong>${esc(l.name)}</strong><small>${esc(label === 'subsidiary' ? l.sites[0].city : l.markets.join(', '))}</small></span></button>`).join('')}` : ''; }).join('')}
       <div class="actions"><a class="cta" href="${esc(sel.website)}" target="_blank" rel="noopener">Website ${ICON.ext}</a>${sel.careers ? `<a class="cta primary" href="${esc(sel.careers)}" target="_blank" rel="noopener">Careers ${ICON.ext}</a>` : ''}</div>
       <button class="cmpbtn" data-act="cmp" data-id="${esc(sel.id)}">${ICON.cmp}${esc(cmpLabel)}</button>
       <button class="link fixlink" data-act="form" data-k="fix">Fix this entry</button></div>`;

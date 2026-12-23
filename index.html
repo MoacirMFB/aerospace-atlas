@@ -63,7 +63,7 @@
     <span><i class="sq big"></i>HQ</span>
     <span><i class="sq round"></i>Site</span>
     <span><i class="dot">5</i>Group</span>
-    <a id="fix" target="_blank" rel="noopener">Add or fix an organization</a>
+    <button class="link" data-act="form">Add or fix an organization</button>
   </div>
 </div>
 
@@ -87,6 +87,38 @@
     <div class="pallist" id="palList" role="listbox"></div>
   </div>
 </div>
+
+<dialog class="dialog form" id="form" aria-label="Add or fix an organization">
+  <form id="orgForm">
+    <div class="fhead">
+      <div class="tabs" role="group" aria-label="What to do"><button type="button" data-act="formKind" data-k="add">Add</button><button type="button" data-act="formKind" data-k="fix">Fix</button></div>
+      <button type="button" class="x hv" data-act="formClose" aria-label="Close"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    </div>
+    <fieldset id="fAdd">
+      <label>Name<input name="Name" required maxlength="80"></label>
+      <label>Website<input name="Website" required inputmode="url" autocapitalize="off" spellcheck="false" placeholder="acme.space" pattern="(https?://)?[^\s\/]+\.[^\s]+" title="A web address such as acme.space"></label>
+      <label>What they do<input name="What they do" required minlength="10" maxlength="220" placeholder="Builds small satellites for weather data."></label>
+      <div class="pair"><label>Type<select name="Type" required><option value="" hidden></option></select></label><label>City<input name="City" required list="fCities" placeholder="Munich, Germany"></label></div>
+      <details><summary>More details</summary>
+        <label>Street address<input name="Street address" maxlength="220"></label>
+        <label>Other cities<textarea name="Other cities" rows="2" placeholder="One per line"></textarea></label>
+        <label>Careers page<input name="Careers page" inputmode="url" autocapitalize="off" spellcheck="false" pattern="(https?://)?[^\s\/]+\.[^\s]+" title="A web address such as acme.space/careers"></label>
+        <div class="pair"><label>Part of<input name="Part of" list="fOrgs"></label><label>Year founded<input name="Year founded" inputmode="numeric" pattern="[12]\d{3}" title="A year such as 2019"></label></div>
+        <div class="flabel" id="fMarketL">Market</div><div class="opts" id="fMarkets" role="group" aria-labelledby="fMarketL"></div>
+      </details>
+    </fieldset>
+    <fieldset id="fFix">
+      <label>Organization<input name="Organization" required list="fOrgs"></label>
+      <label>What should change<textarea name="What should change" required rows="4" maxlength="1500"></textarea></label>
+      <label>Source<input name="Where this comes from" maxlength="1500" placeholder="A link, if you have one"></label>
+    </fieldset>
+    <input class="trap" name="trap" tabindex="-1" autocomplete="off" aria-hidden="true">
+    <p class="fmsg" id="fMsg" role="status" hidden></p>
+    <button class="cta primary" id="fSend">Send</button>
+  </form>
+  <div class="fdone" id="fDone" hidden><h2>Thank you</h2><p id="fDoneMsg"></p><button class="cta" data-act="formClose">Close</button></div>
+  <datalist id="fCities"></datalist><datalist id="fOrgs"></datalist>
+</dialog>
 
 <script src="https://unpkg.com/maplibre-gl@5.24.1/dist/maplibre-gl.js" integrity="sha384-nXMl9YiLoSG5KBPTFgvxVuIqQQcqIvo0bFrvoEaGJC6r7IibIzF1S36Zbf/sKBtL" crossorigin="anonymous"></script>
 <script type="module" src="app.js"></script>

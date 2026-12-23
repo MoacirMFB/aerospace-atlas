@@ -28,7 +28,19 @@ Then open http://localhost:8000.
 
 ## Add or fix a company
 
-The easiest way is the [**Add an organization**](../../issues/new?template=add-organization.yml) form (or **Fix an organization** for corrections). Only the name, website, one line about what they do, type and city are required. After you submit it, a bot checks the answers, places the headquarters on the map and opens a pull request for a maintainer to review. If something is missing, the bot comments on your issue, and you can edit the issue to try again. The map's "Add or fix an organization" link opens these forms.
+Click **Add or fix an organization** on the map, or **Fix this entry** on a card. Only the name, website, one line about what they do, type and city are required. No GitHub account is needed.
+
+The form goes to [`api/submit.mjs`](api/submit.mjs), which files it as an issue in this repository. For a new organization, a bot then checks the answers, places it on the map and opens a pull request for a maintainer to review. The same forms are also on GitHub: [**Add an organization**](../../issues/new?template=add-organization.yml) and [**Fix an organization**](../../issues/new?template=fix-organization.yml). There, if something is missing, the bot comments on your issue, and you can edit the issue to try again.
+
+<details><summary>Setting up the form's server</summary>
+
+1. Import this repository as a project on Vercel, with no build settings.
+2. Add the environment variable `GITHUB_TOKEN`: a fine-grained GitHub token for this repository only, with the permission **Issues: read and write**.
+3. Put the address, `https://<project>.vercel.app/api/submit`, in `SUBMIT` at the top of `app.js`.
+
+While `SUBMIT` is empty, the form opens a filled-in GitHub issue instead.
+
+</details>
 
 To edit the data directly instead:
 
@@ -51,6 +63,7 @@ All data is in [`data/companies.json`](data/companies.json), one company per lin
 - Years active is computed from `founded`; do not add it. Leave `founded` and `stage` out when you don't know them, as for many companies found through federal research awards; they then skip the age and stage filters.
 - `address` (optional): the street line of a site, such as `"1002 Explorer Blvd NW"`. It shows under the city and makes the Google Maps link point at the building. Add one whenever you know it: sites without one sit on their city's point and fan out in a ring when you zoom in.
 - `lat`/`lon`: leave them out and run `node scripts/geocode.mjs` to fill them in from OpenStreetMap, using the address when there is one. Check the result: a city name can match the wrong place.
+- `parent`: the id of the main organization, for a branch that has its own entry. The two cards then link to each other.
 - `type`: `Research lab` is for a university lab, group or center, or a research institute. Give it `"parent"`, the id of its university, and the lab's card links back to the university while the university's card lists its labs. It needs no `careers`. `Ground station` is for an antenna site or a network of them. `Radar` is for a radar that watches space or the upper atmosphere. `Space analog` is for a habitat or field site that simulates Moon or Mars missions. For these three, `"parent"` is the operator, and they need no `careers`. `Student & young professional` is for student teams, societies and fellowships; a team's `"parent"` is its university, and it needs no `careers`.
 - `logo` (optional): a file in `logos/`, such as `"logos/acme-space.svg"`. Without it, the map uses the company's website icon, then its initials. An organization whose `website` is a Wikipedia article shows its initials and no Careers button.
 

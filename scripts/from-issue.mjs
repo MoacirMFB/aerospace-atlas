@@ -25,7 +25,7 @@ const problems = [];
 const need = (ok, msg) => { if (!ok) problems.push(msg); };
 const plain = (s) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, ''); // é -> e
 const norm = (s) => plain(s).toLowerCase().replace(/[^a-z0-9]/g, '');
-const host = (u) => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch { return ''; } };
+const page = (u) => { try { const x = new URL(u); return x.hostname.replace(/^www\./, '') + x.pathname.replace(/\/$/, ''); } catch { return ''; } }; // labs share their university's site, so the path counts
 
 const name = text('Name').slice(0, 80);
 const url = (l) => { const v = text(l); return !v || /^https?:\/\//i.test(v) ? v : 'https://' + v; }; // acme.space is enough
@@ -46,7 +46,7 @@ need(opts.type.includes(type), `Type must be one of: ${opts.type.join(', ')}.`);
 for (const c of [city, ...other]) need(placeOf(c), `"${c || '(empty)'}" should look like Seattle, WA or Montreal, QC, Canada or Munich, Germany.`);
 need(!founded || (/^\d{4}$/.test(founded) && +founded >= 1000 && +founded <= new Date().getFullYear()), 'Year founded must be a year such as 2019.');
 
-const same = companies.find((c) => norm(c.name) === norm(name) || (host(website) && host(c.website) === host(website)));
+const same = companies.find((c) => norm(c.name) === norm(name) || (page(website) && page(c.website) === page(website)));
 need(!same, `"${same?.name}" is already on the map. To change it, open a "Fix an organization" issue instead.`);
 
 let parent;

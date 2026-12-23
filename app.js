@@ -1,5 +1,6 @@
 // Aerospace Atlas: map, filters, search and compare. No build step; data lives in data/*.json.
 const REPO = 'https://github.com/MoacirMFB/aerospace-atlas';
+const SUBMIT = ''; // address of api/submit.mjs; while it is empty, the form opens a filled-in GitHub issue
 const STYLE = 'https://tiles.openfreemap.org/styles/dark';
 const HOME = innerWidth < 600 ? [[-125, 26], [36, 66]] : [[-125, -8], [146, 62]]; // California to Japan; a phone is too narrow, so California to Europe
 const MAX_Z = 16, CR = 40, FAN_Z = 11; // CR: logos closer than this many pixels share one group
@@ -88,7 +89,7 @@ CO.forEach((c) => {
   c.hay = [...new Set(words([c.name, c.description, c.description.replace(/['’]/g, ''), c.host, ...v, ...v.map((x) => SYN[x] || ''), ...c.sites.map((s) => s.city), ...c.regions, ...c.countries.flatMap((x) => [x, PLACES[x].alias || '']), ...c.states.map((x) => ABBR[x])].join(' ')))];
 });
 const BY = Object.fromEntries(CO.map((c) => [c.id, c]));
-// A research lab, ground station, radar or space analog can name its university or operator as "parent"; that card lists them.
+// A lab, ground station, radar, space analog or foreign branch can name its university, operator or main company as "parent"; that card lists them.
 const LABS = {};
 for (const c of CO) if (c.parent) (LABS[c.parent] ??= []).push(c);
 for (const l of Object.values(LABS)) l.sort((a, b) => a.name.localeCompare(b.name));
@@ -675,9 +676,10 @@ function render() {
       <dl class="facts">${facts.map(([k, v]) => `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>
       <div class="stitle">${sel.sites.length === 1 ? 'Location' : sel.sites.length + ' locations'}</div>
       ${sel.sites.map((s, i) => `<div class="siterow"><button class="site hv" data-act="site" data-i="${i}" aria-label="Zoom to ${esc(s.city)}">${ICON.pin}<span>${esc(s.city)}${s.address ? `<small>${esc(s.address)}</small>` : ''}</span><b>${hqOf(sel, s) ? 'HQ' : ''}</b></button><a class="gmaps hv" href="${esc(mapsUrl(sel, s))}" target="_blank" rel="noopener" aria-label="Open ${esc(sel.name)}, ${esc(s.city)} in Google Maps">${ICON.map}Maps</a></div>`).join('')}
-      ${[['Ground station', 'ground station'], ['Radar', 'radar'], ['Space analog', 'space analog'], ['Research lab', 'research lab'], ['Student & young professional', 'student group']].map(([type, label]) => { const kids = (LABS[sel.id] || []).filter((l) => l.type === type); return kids.length ? `<div class="stitle">${kids.length} ${label}${kids.length === 1 ? '' : 's'}</div>${kids.map((l) => `<button class="lgo hv" data-act="lgo" data-id="${esc(l.id)}" aria-label="Show ${esc(l.name)}">${tile(l, 28)}<span><strong>${esc(l.name)}</strong><small>${esc(l.markets.join(', '))}</small></span></button>`).join('')}` : ''; }).join('')}
+      ${[['Company', 'branch'], ['Ground station', 'ground station'], ['Radar', 'radar'], ['Space analog', 'space analog'], ['Research lab', 'research lab'], ['Student & young professional', 'student group']].map(([type, label]) => { const kids = (LABS[sel.id] || []).filter((l) => l.type === type); return kids.length ? `<div class="stitle">${kids.length} ${label}${kids.length === 1 ? '' : label === 'branch' ? 'es' : 's'}</div>${kids.map((l) => `<button class="lgo hv" data-act="lgo" data-id="${esc(l.id)}" aria-label="Show ${esc(l.name)}">${tile(l, 28)}<span><strong>${esc(l.name)}</strong><small>${esc(label === 'branch' ? l.sites[0].city : l.markets.join(', '))}</small></span></button>`).join('')}` : ''; }).join('')}
       <div class="actions"><a class="cta" href="${esc(sel.website)}" target="_blank" rel="noopener">Website ${ICON.ext}</a>${sel.careers ? `<a class="cta primary" href="${esc(sel.careers)}" target="_blank" rel="noopener">Careers ${ICON.ext}</a>` : ''}</div>
-      <button class="cmpbtn" data-act="cmp" data-id="${esc(sel.id)}">${ICON.cmp}${esc(cmpLabel)}</button></div>`;
+      <button class="cmpbtn" data-act="cmp" data-id="${esc(sel.id)}">${ICON.cmp}${esc(cmpLabel)}</button>
+      <button class="link fixlink" data-act="form" data-k="fix">Fix this entry</button></div>`;
   }
 
   const [a, b] = S.cmp.map((id) => BY[id]);
@@ -761,6 +763,10 @@ document.addEventListener('click', (e) => {
     case 'zin': map.zoomIn(); break;
     case 'zout': map.zoomOut(); break;
     case 'fit': fitPlaces(); break;
+    case 'form': openForm(d.k || (S.sel ? 'fix' : 'add')); break;
+    case 'formKind': formKind(d.k); break;
+    case 'formClose': $('#form').close(); break;
+    case 'fmk': el.setAttribute('aria-pressed', el.classList.toggle('on')); break;
   }
 });
 $('#lq').addEventListener('input', (e) => { S.lq = e.target.value; render(); });
@@ -772,6 +778,7 @@ $('#palList').addEventListener('mousemove', (e) => {
   if (i >= 0 && i !== S.act) { S.act = i; renderPal(); }
 });
 document.addEventListener('keydown', (e) => {
+  if ($('#form').open) return; // the dialog handles its own keys
   const k = e.key.toLowerCase(), mod = e.metaKey || e.ctrlKey;
   if (mod && (k === 'k' || k === 'f')) { e.preventDefault(); openPal(); return; }
   if (S.pal) {
@@ -797,7 +804,70 @@ document.addEventListener('keydown', (e) => {
   if (k === '/') { e.preventDefault(); openPal(); }
 });
 
+// ---------- add or fix form ----------
+const F = $('#orgForm').elements;
+const plainKey = (t) => t.toLowerCase().normalize('NFD').replace(/[^a-z0-9]/g, '');
+const pageOf = (u) => { try { const x = new URL(/^https?:/i.test(u) ? u : 'https://' + u); return x.hostname.replace(/^www\./, '') + x.pathname.replace(/\/$/, ''); } catch { return ''; } };
+const okCity = (c) => { const p = c.split(', '), l = p.at(-1); return p.every((x) => x.trim()) && (l === 'Canada' ? p.length === 3 && !!PROVINCES[p[1]] : p.length === 2 && l !== 'United States' && !!(PLACES[l] || STATES[l])); };
+const orgOf = (v) => CO.find((c) => plainKey(c.name) === plainKey(v));
+function formKind(k) {
+  $('#form').dataset.kind = k;
+  for (const b of document.querySelectorAll('.tabs button')) b.setAttribute('aria-pressed', b.dataset.k === k);
+  for (const [id, on] of [['#fAdd', k === 'add'], ['#fFix', k === 'fix']]) { $(id).hidden = !on; $(id).disabled = !on; }
+  $('#fMsg').hidden = true;
+}
+function openForm(k) {
+  if (!$('#fCities').childElementCount) { // filled once, on first use
+    const options = (l) => [...new Set(l)].sort().map((v) => `<option value="${esc(v)}">`).join('');
+    $('#fCities').innerHTML = options(CO.flatMap((c) => c.sites.map((s) => s.city)));
+    $('#fOrgs').innerHTML = options(CO.map((c) => c.name));
+    F.Type.insertAdjacentHTML('beforeend', FIELDS.find((g) => g.key === 'type').options.map((o) => `<option>${esc(o)}</option>`).join(''));
+    $('#fMarkets').innerHTML = FIELDS.find((g) => g.key === 'markets').options.map((o) => `<button type="button" class="chip" data-act="fmk" aria-pressed="false">${esc(o)}</button>`).join('');
+  }
+  if (!$('#fDone').hidden) { $('#fDone').hidden = true; $('#orgForm').hidden = false; }
+  if (k === 'fix' && S.sel) F.Organization.value = BY[S.sel].name;
+  formKind(k);
+  $('#form').showModal();
+  (k === 'add' ? F.Name : F.Organization.value ? F['What should change'] : F.Organization).focus();
+}
+$('#form').addEventListener('click', (e) => { if (e.target === e.currentTarget) e.currentTarget.close(); }); // a click on the backdrop
+$('#orgForm').addEventListener('input', (e) => { e.target.setCustomValidity?.(''); $('#fMsg').hidden = true; });
+$('#fSend').addEventListener('click', () => { // before the browser checks the fields
+  const check = (el, ok, msg) => el.setCustomValidity(!el.value.trim() || ok ? '' : msg), cityMsg = 'Write it like Seattle, WA or Montréal, QC, Canada or Munich, Germany.';
+  check(F.City, okCity(F.City.value.trim()), cityMsg);
+  check(F['Other cities'], F['Other cities'].value.split('\n').map((c) => c.trim()).filter(Boolean).every(okCity), cityMsg);
+  check(F['Part of'], orgOf(F['Part of'].value), 'Pick an organization that is on the map.');
+  check(F.Organization, orgOf(F.Organization.value), 'Pick an organization that is on the map.');
+  const same = CO.find((c) => plainKey(c.name) === plainKey(F.Name.value) || (F.Website.value && pageOf(c.website) === pageOf(F.Website.value)));
+  check(F.Name, !same, `${same?.name} is already on the map. Use Fix to change it.`);
+  if ($('#fAdd details :invalid')) $('#fAdd details').open = true; // the browser cannot point at a field that is folded away
+});
+$('#orgForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const kind = $('#form').dataset.kind, answers = {};
+  for (const el of $(kind === 'add' ? '#fAdd' : '#fFix').querySelectorAll('[name]')) answers[el.name] = el.value.trim();
+  const picked = [...document.querySelectorAll('#fMarkets .on')].map((b) => b.textContent);
+  if (kind === 'add') answers.Market = picked.join(', ');
+  const name = answers.Name || answers.Organization;
+  // the same request as a GitHub issue form with the text fields filled in
+  const ids = { Name: 'name', Website: 'website', 'What they do': 'description', Type: 'type', City: 'city', 'Street address': 'address', 'Other cities': 'sites', 'Careers page': 'careers', 'Part of': 'parent', 'Year founded': 'founded', Organization: 'name', 'What should change': 'change', 'Where this comes from': 'source' };
+  const issue = `${REPO}/issues/new?${new URLSearchParams([['template', kind === 'add' ? 'add-organization.yml' : 'fix-organization.yml'], ['title', `${kind === 'add' ? 'Add' : 'Fix'}: ${name}`], ...Object.entries(answers).filter(([k, v]) => v && ids[k]).map(([k, v]) => [ids[k], v])])}`;
+  if (!SUBMIT) { open(issue, '_blank', 'noopener'); $('#form').close(); return; }
+  $('#fSend').disabled = true;
+  try {
+    const r = await fetch(SUBMIT, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ kind, answers, trap: F.trap.value }) });
+    if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || 'Could not send it.');
+    $('#orgForm').reset();
+    for (const b of document.querySelectorAll('#fMarkets .on')) { b.classList.remove('on'); b.setAttribute('aria-pressed', 'false'); }
+    $('#fDoneMsg').textContent = kind === 'add' ? `${name} goes on the map after a review.` : `The change to ${name} goes on the map after a review.`;
+    $('#orgForm').hidden = true; $('#fDone').hidden = false;
+  } catch (err) {
+    $('#fMsg').innerHTML = `${esc(err instanceof TypeError ? 'Could not send it.' : err.message)} <a href="${esc(issue)}" target="_blank" rel="noopener">Send it through GitHub</a>`;
+    $('#fMsg').hidden = false;
+  }
+  $('#fSend').disabled = false;
+});
+
 $('#kbd').textContent = IS_MAC ? '⌘K' : 'Ctrl K';
-$('#fix').href = REPO + '/issues/new/choose';
 render();
 drawMarkers();

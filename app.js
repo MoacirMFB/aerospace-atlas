@@ -142,8 +142,8 @@ const pool = new Map();
 
 // One base style, repainted per theme: the free dark style is near-black, so land, water and borders need their own colors.
 const MAP_COLORS = {
-  dark: { land: '#17243F', water: '#03060D', waterway: '#0A1428', green: '#1A2A49', building: '#1E2D4E', buildingLine: '#2A3C63', state: '#5A74AA', country: '#8EA8DE', road: '#283C66', text: '#C6D1E6', halo: 'rgba(3,6,13,.92)', arc: '#86B8FF' },
-  light: { land: '#F4F2ED', water: '#B3D0EC', waterway: '#B3D0EC', green: '#E2EADB', building: '#E5E1D9', buildingLine: '#D3CEC4', state: '#9AA6BC', country: '#5D6C88', road: '#FFFFFF', text: '#344058', halo: 'rgba(255,255,255,.95)', arc: '#1D5FD6' },
+  dark: { land: '#17243F', water: '#03060D', waterway: '#0A1428', green: '#1A2A49', building: '#1E2D4E', buildingLine: '#2A3C63', state: '#5A74AA', country: '#8EA8DE', road: '#283C66', text: '#C6D1E6', halo: 'rgba(3,6,13,.92)', arc: '#9CC6FF', veil: '#03060D' },
+  light: { land: '#F4F2ED', water: '#B3D0EC', waterway: '#B3D0EC', green: '#E2EADB', building: '#E5E1D9', buildingLine: '#D3CEC4', state: '#9AA6BC', country: '#5D6C88', road: '#FFFFFF', text: '#344058', halo: 'rgba(255,255,255,.95)', arc: '#1D5FD6', veil: '#F6F8FC' },
 };
 const theme = () => document.documentElement.dataset.theme || 'dark';
 function recolor() {
@@ -158,7 +158,8 @@ function recolor() {
     else if (l.id === 'boundary_state') set('line-color', C.state);
     else if (l.id.startsWith('boundary_country')) set('line-color', C.country);
     else if (l.type === 'line' && /^(highway|railway|road|aeroway)/.test(l.id)) set('line-color', C.road);
-    else if (l.id === 'arcs') set('line-color', C.arc);
+    else if (l.id.startsWith('arcs')) set('line-color', C.arc);
+    else if (l.id === 'veil') set('background-color', C.veil);
     else if (l.id === 'states-line') set('line-color', C.text);
     else if (l.type === 'symbol' && l.paint && 'text-color' in l.paint) { set('text-color', C.text); set('text-halo-color', C.halo); set('text-halo-width', 1.2); }
   }
@@ -173,7 +174,10 @@ function toggleTheme() {
 
 map.on('load', () => {
   map.addSource('arcs', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
-  map.addLayer({ id: 'arcs', type: 'line', source: 'arcs', paint: { 'line-width': 2, 'line-dasharray': [3, 2.5], 'line-opacity': 0.95 } });
+  // the veil fades the whole map behind the lines while an organization's connections show
+  map.addLayer({ id: 'veil', type: 'background', paint: { 'background-opacity': 0 } });
+  map.addLayer({ id: 'arcs-glow', type: 'line', source: 'arcs', paint: { 'line-width': 12, 'line-blur': 8, 'line-opacity': 0.55 } });
+  map.addLayer({ id: 'arcs', type: 'line', source: 'arcs', layout: { 'line-cap': 'round' }, paint: { 'line-width': 3 } });
   recolor();
   const id = decodeURIComponent((location.hash.match(/^#c=(.+)$/) || [])[1] || '');
   if (BY[id]) selectCo(id, true);
@@ -212,12 +216,15 @@ function fitPlaces(maxZoom = 8) {
 function single(s, x, y, on, labels) {
   const c = s.c;
   return {
-    key: (on ? 'on:' : 's:') + c.id + ':' + s.i, x, y, z: on ? 8 : s.hq ? 4 : 2, op: S.sel && !on ? 0.4 : 1,
+    key: (on ? 'on:' : 's:') + c.id + ':' + s.i, x, y, z: on ? 8 : s.hq ? 4 : 2, op: on ? 1 : backOp(),
     cls: 'mk' + (s.hq ? '' : ' st') + (on ? ' on' : '') + (labels ? ' lb' : ''), act: 'sel', id: c.id, i: s.i,
     aria: `${c.name}, ${s.city}${hqOf(c, s) ? ', headquarters' : ''}`,
     html: tile(c, s.hq ? 34 : 26) + `<span class="lbl">${esc(s.hq ? c.name : c.name + ' · ' + s.city.split(',')[0])}</span>`,
   };
 }
+
+// how strongly the other logos show: faint behind connections, half behind a single site
+const backOp = () => (!S.sel ? 1 : BY[S.sel].sites.length > 1 ? 0.13 : 0.4);
 
 // the copy of a place nearest to the middle of the view, so markers stay when the map crosses the date line
 const project = (lon, lat) => map.project([lon - 360 * Math.round((lon - map.getCenter().lng) / 360), lat]);
@@ -256,7 +263,7 @@ function drawMarkers() {
     if (g.items.length === 1) return single(p.s, p.x, p.y, false, labels);
     const names = [...new Set(g.items.map((i) => i.c.name))];
     return {
-      key: 'g:' + p.c.id + ':' + p.s.i + ':' + g.items.length, x: g.x, y: g.y, z: 3, op: S.sel ? 0.4 : 1, cls: 'mk', act: 'grp', g,
+      key: 'g:' + p.c.id + ':' + p.s.i + ':' + g.items.length, x: g.x, y: g.y, z: 3, op: backOp(), cls: 'mk', act: 'grp', g,
       aria: `${g.items.length} locations: ${names.join(', ')}. Zoom in`,
       html: `<span class="stack">${tile(p.c, 34)}<span class="badge">${g.items.length}</span></span><span class="lbl">${esc(names.slice(0, 2).join(', ') + (names.length > 2 ? ` +${names.length - 2} more` : ''))}</span>`,
     };
@@ -310,6 +317,7 @@ function updateArcs() {
     }
   }
   src.setData({ type: 'FeatureCollection', features });
+  map.setPaintProperty('veil', 'background-opacity', sel && sel.sites.length > 1 ? 0.72 : 0);
 }
 
 // ---------- state and country colors ----------

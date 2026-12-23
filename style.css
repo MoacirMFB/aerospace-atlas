@@ -106,7 +106,7 @@ kbd { font: 600 11px/1 Inter, sans-serif; color: var(--soft); border: 1px solid 
 .mk > .tile { border-radius: 22%; }
 .mk.st > .tile { border-radius: 50%; }
 .mk.st > .tile img { inset: 18%; width: 64%; height: 64%; }
-.mk:hover { z-index: 20 !important; }
+.mk:hover { z-index: 20 !important; opacity: 1 !important; }
 .mk.on > .tile { box-shadow: 0 0 0 3px var(--accent), 0 6px 16px var(--shadow); }
 .lbl { position: absolute; top: 40px; left: 50%; transform: translateX(-50%); white-space: nowrap; padding: 3px 7px; border-radius: 6px; background: var(--label-bg); color: var(--text); box-shadow: 0 1px 4px var(--shadow); font: 600 12px/1.2 Inter, sans-serif; pointer-events: none; opacity: 0; transition: opacity .15s ease; }
 .mk:hover .lbl, .mk.lb .lbl { opacity: 1; }

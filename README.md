@@ -67,7 +67,7 @@ The live site is served by GitHub Pages from branch `main`, folder `/ (root)`. E
 ## Credits and notes
 
 - Map: [MapLibre GL JS](https://maplibre.org), tiles from [OpenFreeMap](https://openfreemap.org), data © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors.
-- Some European research labs and Russian organizations were found through [Space Atlas](https://spaceatlas.space). Data: Space Atlas (https://spaceatlas.space), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Each one was then checked on its own website or in Wikipedia.
+- Some European research labs and Russian, UK and German organizations were found through [Space Atlas](https://spaceatlas.space). Data: Space Atlas (https://spaceatlas.space), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Each one was then checked on its own website or in Wikipedia.
 - Website icons load from Google's favicon service in the visitor's browser. Add files to `logos/` to avoid that.
 - Company names and logos are trademarks of their owners. They are used only to identify each company and do not imply endorsement. To have a logo removed or corrected, open an issue.
 - Company data is approximate and community-maintained. Corrections are welcome.
